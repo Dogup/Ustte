@@ -136,7 +136,7 @@ sealed class UiTitle : Control
         this.body = body;
         TabStop = false;
         BackColor = UiTheme.Background;
-        AccessibleName = "Üstte, pencere kontrolü";
+        AccessibleName = "Üstte, window control";
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
     }
     protected override void OnPaint(PaintEventArgs e)
@@ -148,7 +148,7 @@ sealed class UiTitle : Control
         TextFormatFlags f = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter;
         e.Graphics.DrawImage(AppVisuals.Mark, new Rectangle(0, (Height - mark) / 2, mark, mark));
         UiTheme.TextIn(e.Graphics, "ÜSTTE", Font, UiTheme.Text, new Rectangle(wordLeft, 0, wordWidth, Height), f);
-        UiTheme.TextIn(e.Graphics, "Pencere kontrolü", body, UiTheme.Muted,
+        UiTheme.TextIn(e.Graphics, "Window control", body, UiTheme.Muted,
             new Rectangle(subtitleLeft, 0, Math.Max(0, Width - subtitleLeft), Height), f | TextFormatFlags.EndEllipsis);
     }
 }
@@ -367,9 +367,9 @@ sealed class UiWindowList : Control
         {
             int line = UiTheme.Unit(this, 24), y = Math.Max(0, (ClientSize.Height - line * 3) / 2);
             TextFormatFlags centered = flags | TextFormatFlags.HorizontalCenter;
-            UiTheme.TextIn(e.Graphics, "Henüz pencere yok", Font, UiTheme.Text, new Rectangle(0, y, width, line), centered);
-            UiTheme.TextIn(e.Graphics, "Bir pencere açın,", Font, UiTheme.Muted, new Rectangle(0, y + line, width, line), centered);
-            UiTheme.TextIn(e.Graphics, "ardından Yenile'yi seçin.", Font, UiTheme.Muted, new Rectangle(0, y + line * 2, width, line), centered);
+            UiTheme.TextIn(e.Graphics, "No windows found", Font, UiTheme.Text, new Rectangle(0, y, width, line), centered);
+            UiTheme.TextIn(e.Graphics, "Open a window,", Font, UiTheme.Muted, new Rectangle(0, y + line, width, line), centered);
+            UiTheme.TextIn(e.Graphics, "then select Refresh.", Font, UiTheme.Muted, new Rectangle(0, y + line * 2, width, line), centered);
         }
         int first = offset / h;
         for (int i = first, y = -(offset % h); i < Items.Count && y < ClientSize.Height; i++, y += h)
@@ -388,7 +388,7 @@ sealed class UiWindowList : Control
             Rectangle text = new Rectangle(inset, y, Math.Max(0, width - inset * 2 - badge), h);
             if (text.Width > 0) UiTheme.TextIn(e.Graphics, item.Name ?? "", Font, Enabled ? UiTheme.Text : UiTheme.Disabled, text, flags);
             if (pinned && width > inset * 2 + badge)
-                UiTheme.TextIn(e.Graphics, "Sabit", Font, Enabled ? UiTheme.Accent : UiTheme.Disabled,
+                UiTheme.TextIn(e.Graphics, "Pinned", Font, Enabled ? UiTheme.Accent : UiTheme.Disabled,
                     new Rectangle(width - badge - inset, y, badge, h), flags | TextFormatFlags.Right);
             if (Focused && chosen)
             {
@@ -500,8 +500,8 @@ sealed class UiWindowList : Control
         public override AccessibleObject Parent { get { return list.AccessibilityObject; } }
         public override AccessibleRole Role { get { return AccessibleRole.ListItem; } }
         public override string Name { get { return item.Name ?? ""; } set { } }
-        public override string Description { get { return list.IsPinned != null && list.IsPinned(item.Handle) ? "Sabit pencere" : "Pencere"; } }
-        public override string DefaultAction { get { return "Seç"; } }
+        public override string Description { get { return list.IsPinned != null && list.IsPinned(item.Handle) ? "Pinned window" : "Window"; } }
+        public override string DefaultAction { get { return "Select"; } }
         public override Rectangle Bounds
         {
             get {

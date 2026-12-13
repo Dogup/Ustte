@@ -12,8 +12,8 @@ using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("Üstte")]
 [assembly: System.Reflection.AssemblyProduct("Üstte")]
-[assembly: System.Reflection.AssemblyDescription("Pencere sabitleme ve referans görüntü aracı")]
-[assembly: System.Reflection.AssemblyVersion("2.1.0.0")]
+[assembly: System.Reflection.AssemblyDescription("Window pinning and reference image tool")]
+[assembly: System.Reflection.AssemblyVersion("2.2.0.0")]
 
 static class Native
 {
@@ -58,19 +58,19 @@ static class Native
     public static Rectangle Bounds(IntPtr h)
     {
         Rect r;
-        if (!GetWindowRect(h, out r)) throw Error("Pencere konumu okunamadı");
+        if (!GetWindowRect(h, out r)) throw Error("Could not read window position");
         return Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
     }
     public static Point Cursor()
     {
         Point p;
-        if (!GetCursorPos(out p)) throw Error("İmleç konumu okunamadı");
+        if (!GetCursorPos(out p)) throw Error("Could not read cursor position");
         return p;
     }
     public static void MovePosition(IntPtr h, int x, int y)
     {
         // NOSIZE | NOZORDER | NOACTIVATE | NOOWNERZORDER.
-        if (!SetWindowPos(h, IntPtr.Zero, x, y, 0, 0, 0x215)) throw Error("OLED konumu değiştirilemedi");
+        if (!SetWindowPos(h, IntPtr.Zero, x, y, 0, 0, 0x215)) throw Error("Could not shift OLED position");
     }
     public static void Flash(IntPtr h)
     {
@@ -93,7 +93,7 @@ static class Native
     {
         ClearError(0);
         IntPtr value = IntPtr.Size == 8 ? GetLong64(h, -20) : new IntPtr(GetLong32(h, -20));
-        if (value == IntPtr.Zero && Marshal.GetLastWin32Error() != 0) throw Error("Pencere stili okunamadı");
+        if (value == IntPtr.Zero && Marshal.GetLastWin32Error() != 0) throw Error("Could not read window style");
         return unchecked((uint)value.ToInt64());
     }
     public static void SetExStyle(IntPtr h, uint value)
@@ -102,17 +102,17 @@ static class Native
         IntPtr previous = IntPtr.Size == 8
             ? SetLong64(h, -20, new IntPtr(unchecked((int)value)))
             : new IntPtr(SetLong32(h, -20, unchecked((int)value)));
-        if (previous == IntPtr.Zero && Marshal.GetLastWin32Error() != 0) throw Error("Pencere stili değiştirilemedi");
+        if (previous == IntPtr.Zero && Marshal.GetLastWin32Error() != 0) throw Error("Could not change window style");
     }
     public static void Layer(IntPtr h, uint color, byte alpha, uint flags)
     {
-        if (!SetLayeredWindowAttributes(h, color, alpha, flags)) throw Error("Saydamlık değiştirilemedi");
+        if (!SetLayeredWindowAttributes(h, color, alpha, flags)) throw Error("Could not change opacity");
     }
     public static void ZOrder(IntPtr h, bool topmost)
     {
         // NOSIZE | NOMOVE | NOACTIVATE | NOOWNERZORDER.
         if (!SetWindowPos(h, new IntPtr(topmost ? -1 : -2), 0, 0, 0, 0, 0x213))
-            throw Error("Üstte tutma değiştirilemedi");
+            throw Error("Could not set always on top");
     }
 }
 
@@ -172,7 +172,7 @@ sealed class Manager
         try { Native.MovePosition(t.Handle, x, y); }
         finally { if (Owned(t)) t.LastRect = Native.Bounds(t.Handle); }
         Guard(t);
-        if (t.LastRect != expected) throw new InvalidOperationException("OLED konumu doğrulanamadı; geri alma kaydı korunuyor.");
+        if (t.LastRect != expected) throw new InvalidOperationException("Could not verify OLED position. Restore record retained.");
     }
     void ResetPixels(Target t)
     {
@@ -185,20 +185,20 @@ sealed class Manager
         // Never rebase to that rectangle or use SetWindowPlacement/ShowWindow:
         // those can change visibility, activation or the user's restore geometry.
         if (Native.IsIconic(t.Handle) || Native.IsZoomed(t.Handle))
-            throw new InvalidOperationException("İsteğe bağlı OLED konumu temizlenmedi; küçültülmüş veya büyütülmüş pencerenin yerleşimi korundu.");
+            throw new InvalidOperationException("Could not reset OLED offset. The minimized or maximized window placement was preserved.");
         if (actual != t.LastRect || actual.Size != t.BaseRect.Size) {
             Rebase(t, actual, DateTime.UtcNow);
             return;
         }
         if (Native.IsHungAppWindow(t.Handle))
-            throw new InvalidOperationException("İsteğe bağlı OLED konumu temizlenmedi; pencere yanıt vermiyor.");
+            throw new InvalidOperationException("Could not reset OLED offset. The window is not responding.");
         // A hidden normal window is safe here: MovePosition has NOACTIVATE,
         // NOSIZE and no SHOWWINDOW flag. Only our exact recorded offset moves.
         Guard(t);
         Rectangle confirmed = Native.Bounds(t.Handle);
         Guard(t);
         if (Native.IsIconic(t.Handle) || Native.IsZoomed(t.Handle))
-            throw new InvalidOperationException("İsteğe bağlı OLED konumu temizlenmedi; pencerenin durumu değişti.");
+            throw new InvalidOperationException("Could not reset OLED offset. The window state changed.");
         if (confirmed != actual) { Rebase(t, confirmed, DateTime.UtcNow); return; }
         MovePixels(t, t.BaseRect.X, t.BaseRect.Y);
         Rebase(t, t.LastRect, DateTime.UtcNow);
@@ -220,7 +220,7 @@ sealed class Manager
     public string Step(DateTime now, bool skipInteraction = false)
     {
         if (skipInteraction && permittedOwnHandle == IntPtr.Zero)
-            throw new InvalidOperationException("Etkileşim atlama yalnızca öz sınama penceresinde kullanılabilir.");
+            throw new InvalidOperationException("Interaction bypass is available only for the test window.");
 #else
     public string Step(DateTime now)
     {
@@ -283,7 +283,7 @@ sealed class Manager
     }
     void Guard(Target t)
     {
-        if (!Owned(t)) throw new InvalidOperationException("Hedef kapandı veya pencere kimliği değişti; işlem durduruldu.");
+        if (!Owned(t)) throw new InvalidOperationException("The target closed or changed. Operation stopped.");
     }
     public int Sweep()
     {
@@ -294,13 +294,13 @@ sealed class Manager
     }
     public Target Read(IntPtr h)
     {
-        if (!Eligible(h)) throw new InvalidOperationException("Görünür, başlıklı bir harici pencere seçin.");
+        if (!Eligible(h)) throw new InvalidOperationException("Select a visible external window with a title.");
         Target t = new Target { Handle = h, Name = Native.Title(h), Alpha = 255 };
         t.Tid = Native.GetWindowThreadProcessId(h, out t.Pid);
-        if (t.Tid == 0) throw Native.Error("Hedef kimliği okunamadı");
+        if (t.Tid == 0) throw Native.Error("Could not read target identity");
         t.Ex = Native.ExStyle(h);
         if ((t.Ex & Native.Layered) != 0 && !Native.GetLayeredWindowAttributes(h, out t.Color, out t.Alpha, out t.Flags))
-            throw new InvalidOperationException("Katmanlı pencerenin saydamlığı okunamıyor; piksel tabanlı olabilir. Değişiklik yapılmadı. Win32: " + Marshal.GetLastWin32Error());
+            throw new InvalidOperationException("Cannot read layered window opacity. It may use per-pixel transparency. No changes made. Win32: " + Marshal.GetLastWin32Error());
         return t;
     }
     public void Pin(IntPtr h, int percent, bool through)
@@ -309,14 +309,14 @@ sealed class Manager
         Target t = Find(h);
         if (t != null && !Owned(t)) {
             targets.Remove(h);
-            throw new InvalidOperationException("Sabit pencere değişti. Listeden yeniden seçin.");
+            throw new InvalidOperationException("The pinned window changed. Select it again.");
         }
         if (t == null)
         {
             t = Read(h);
             Native.ClearError(0);
             if (!Native.SetProp(h, marker, token))
-                throw Native.Error("Hedef işaretlenemedi; daha yüksek yetkide olabilir");
+                throw Native.Error("Could not mark the target. It may have higher privileges");
             targets.Add(h, t);
         }
         try
@@ -339,8 +339,8 @@ sealed class Manager
         {
             string rollback = Restore(h);
             throw new InvalidOperationException(error.Message + (rollback == null
-                ? "\nHedef geri alındı veya kapandı."
-                : "\nGeri alma başarısız; kayıt korunuyor:\n" + rollback), error);
+                ? "\nTarget restored or closed."
+                : "\nRestore failed. Record retained:\n" + rollback), error);
         }
     }
     public string Restore(IntPtr h)
@@ -371,14 +371,14 @@ sealed class Manager
                 Guard(t);
                 uint color, flags; byte alpha;
                 if (!Native.GetLayeredWindowAttributes(h, out color, out alpha, out flags))
-                    throw Native.Error("Geri alınan saydamlık okunamadı");
+                    throw Native.Error("Could not read restored opacity");
                 if (flags != t.Flags || ((flags & 1) != 0 && color != t.Color)
                     || ((flags & Native.AlphaFlag) != 0 && alpha != t.Alpha))
-                    throw new InvalidOperationException("Saydamlık geri alma işlemi doğrulanamadı; kayıt korunuyor.");
+                    throw new InvalidOperationException("Could not verify restored opacity. Record retained.");
             }
             Guard(t);
             if ((Native.ExStyle(h) & mask) != (t.Ex & mask))
-                throw new InvalidOperationException("Pencere stili geri alma işlemi doğrulanamadı; kayıt korunuyor.");
+                throw new InvalidOperationException("Could not verify restored window style. Record retained.");
         }
         catch (Exception error) { errors.Add(error.Message); }
         if (!Owned(t)) { targets.Remove(h); return null; }
@@ -388,7 +388,7 @@ sealed class Manager
             Guard(t);
             const uint restored = Native.Layered | Native.Transparent | Native.Topmost;
             if ((Native.ExStyle(h) & restored) != (t.Ex & restored))
-                throw new InvalidOperationException("Üstte tutma veya pencere stili geri alınamadı; kayıt korunuyor.");
+                throw new InvalidOperationException("Could not restore always-on-top or window style. Record retained.");
         }
         catch (Exception error) { errors.Add(error.Message); }
         if (!Owned(t)) { targets.Remove(h); return null; }
@@ -396,7 +396,7 @@ sealed class Manager
             try {
                 Guard(t);
                 Native.ClearError(0);
-                if (Native.RemoveProp(h, marker) != token) throw Native.Error("Hedef işareti kaldırılamadı");
+                if (Native.RemoveProp(h, marker) != token) throw Native.Error("Could not remove target marker");
                 targets.Remove(h);
             }
             catch (Exception error) {
@@ -431,9 +431,9 @@ sealed class Item
     }
     public void RequireCurrent()
     {
-        if (!identity.Matches()) throw new InvalidOperationException("Seçilen pencere kapandı veya değişti. Listeden yeniden seçin.");
+        if (!identity.Matches()) throw new InvalidOperationException("The selected window closed or changed. Select it again.");
     }
-    public override string ToString() { return (pinned ? "[Sabit] " : "") + Name; }
+    public override string ToString() { return (pinned ? "[Pinned] " : "") + Name; }
 }
 
 sealed class Panel : Form
@@ -446,7 +446,7 @@ sealed class Panel : Form
     readonly UiWindowList windows;
     readonly UiSlider opacity;
     readonly UiToggle through, oled;
-    public const string WindowTitle = "Üstte — pencere kontrolü";
+    public const string WindowTitle = "Üstte — window control";
     public const uint ShowMessage = 0x8057;
     readonly NotifyIcon tray;
     readonly ContextMenuStrip trayMenu;
@@ -478,7 +478,7 @@ sealed class Panel : Form
         AutoScaleMode = AutoScaleMode.Font;
         Text = WindowTitle;
         Icon = AppVisuals.Icon;
-        AccessibleName = "Üstte pencere kontrol paneli";
+        AccessibleName = "Üstte window control panel";
         BackColor = UiTheme.Background;
         ForeColor = UiTheme.Text;
         FormBorderStyle = FormBorderStyle.None;
@@ -512,8 +512,8 @@ sealed class Panel : Form
         UiButton minimize = MakeButton("−", delegate { WindowState = FormWindowState.Minimized; }, false, true);
         UiButton close = MakeButton("×", delegate { Close(); }, false, true);
         minimize.Font = close.Font = symbol;
-        minimize.AccessibleName = "Paneli tepsiye gizle";
-        close.AccessibleName = "Pencereleri geri al ve kapat";
+        minimize.AccessibleName = "Hide panel to tray";
+        close.AccessibleName = "Restore windows and exit";
         minimize.Margin = close.Margin = new Padding(0, 6, 0, 6);
         minimize.TabIndex = 0; close.TabIndex = 1;
         header.Controls.Add(title, 0, 0);
@@ -532,8 +532,8 @@ sealed class Panel : Form
         method.RowCount = 2; method.RowStyles.Clear();
         method.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
         method.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-        method.Controls.Add(Label("Tıklayın veya hedefe sürükleyin.", Font, UiTheme.Text), 0, 0);
-        method.Controls.Add(Label("Ctrl+Alt+Space  ·  Esc ile iptal", Font, UiTheme.Muted), 0, 1);
+        method.Controls.Add(Label("Click or drag to a window.", Font, UiTheme.Text), 0, 0);
+        method.Controls.Add(Label("Ctrl+Alt+Space  ·  Esc to cancel", Font, UiTheme.Muted), 0, 1);
         selection.Controls.Add(method, 2, 0);
         rootLayout.Controls.Add(selection, 0, 1);
 
@@ -546,19 +546,19 @@ sealed class Panel : Form
         browser.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         browser.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
         TableLayoutPanel listHeading = Grid(-100, 64);
-        count = Label("Pencereler · 0", heading, UiTheme.Text);
-        UiButton refresh = MakeButton("Yenile", delegate { RefreshList(SelectedHandle()); }, false, true);
-        refresh.AccessibleName = "Pencere listesini yenile"; refresh.TabIndex = 0;
+        count = Label("Windows · 0", heading, UiTheme.Text);
+        UiButton refresh = MakeButton("Refresh", delegate { RefreshList(SelectedHandle()); }, false, true);
+        refresh.AccessibleName = "Refresh window list"; refresh.TabIndex = 0;
         listHeading.Controls.Add(count, 0, 0); listHeading.Controls.Add(refresh, 1, 0);
         browser.Controls.Add(listHeading, 0, 0);
         windows = new UiWindowList {
             Dock = DockStyle.Fill, Margin = Padding.Empty, Font = Font, TabIndex = 1,
-            AccessibleName = "Görünür pencereler",
-            AccessibleDescription = "Ok tuşlarıyla seçin. Sabit pencereler ayrıca işaretlenir. Seçimi Sabitle düğmesiyle uygulayın."
+            AccessibleName = "Open windows",
+            AccessibleDescription = "Use arrow keys to select. Pinned windows are marked. Press Pin to apply."
         };
         windows.IsPinned = delegate(IntPtr h) { return manager.Find(h) != null; };
         browser.Controls.Add(windows, 0, 1);
-        browser.Controls.Add(Label("Listeden seçin, ardından sabitleyin.", Font, UiTheme.Muted), 0, 2);
+        browser.Controls.Add(Label("Select a window, then pin it.", Font, UiTheme.Muted), 0, 2);
         workspace.Controls.Add(browser, 0, 0);
 
         TableLayoutPanel detail = Grid(-100);
@@ -570,13 +570,13 @@ sealed class Panel : Form
         selected.RowCount = 3; selected.RowStyles.Clear();
         foreach (int h in new int[] { 22, 30, 24 }) selected.RowStyles.Add(new RowStyle(SizeType.Absolute, h));
         TableLayoutPanel identity = Grid(-100, 140);
-        identity.Controls.Add(Label("SEÇİLİ PENCERE", Font, UiTheme.Muted), 0, 0);
-        targetState = Label("Seçim yok", Font, UiTheme.Muted);
+        identity.Controls.Add(Label("SELECTED WINDOW", Font, UiTheme.Muted), 0, 0);
+        targetState = Label("No selection", Font, UiTheme.Muted);
         targetState.TextAlign = ContentAlignment.MiddleRight;
         identity.Controls.Add(targetState, 1, 0);
-        targetTitle = Label("Pencerenizi seçin", targetFont, UiTheme.Text);
-        targetTitle.AccessibleName = "Seçili pencerenin başlığı";
-        targetHint = Label("Ekrandan veya soldaki listeden seçin.", Font, UiTheme.Muted);
+        targetTitle = Label("Select a window", targetFont, UiTheme.Text);
+        targetTitle.AccessibleName = "Selected window title";
+        targetHint = Label("Select a window on screen or from the list.", Font, UiTheme.Muted);
         selected.Controls.Add(identity, 0, 0); selected.Controls.Add(targetTitle, 0, 1); selected.Controls.Add(targetHint, 0, 2);
         detail.Controls.Add(selected, 0, 0);
 
@@ -585,14 +585,14 @@ sealed class Panel : Form
         adjust.RowCount = 2; adjust.RowStyles.Clear();
         adjust.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
         adjust.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        adjust.Controls.Add(Label("Görünürlük", heading, UiTheme.Text), 0, 0);
+        adjust.Controls.Add(Label("Opacity", heading, UiTheme.Text), 0, 0);
         percent = Label("—", numberFont, UiTheme.Text);
         percent.TextAlign = ContentAlignment.MiddleRight;
         adjust.Controls.Add(percent, 1, 0);
         opacity = new UiSlider {
             Dock = DockStyle.Fill, Margin = Padding.Empty, Font = Font, TabIndex = 0,
-            AccessibleName = "Görünürlük",
-            AccessibleDescription = "Yüzde 20 ile 100. Oklar bir, Page Up ve Page Down on adım değiştirir. Home en düşük, End en yüksek değeri seçer."
+            AccessibleName = "Opacity",
+            AccessibleDescription = "20 to 100 percent. Arrows change by one, Page Up and Page Down by ten. Home and End select the limits."
         };
         adjust.Controls.Add(opacity, 0, 1); adjust.SetColumnSpan(opacity, 2);
         detail.Controls.Add(adjust, 0, 1);
@@ -604,20 +604,20 @@ sealed class Panel : Form
         toggleText.RowCount = 2; toggleText.RowStyles.Clear();
         toggleText.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
         toggleText.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-        toggleText.Controls.Add(Label("Tıklama geçişi", heading, UiTheme.Text), 0, 0);
-        throughHint = Label("Pencereyle normal etkileşim.", Font, UiTheme.Muted);
+        toggleText.Controls.Add(Label("Click-through", heading, UiTheme.Text), 0, 0);
+        throughHint = Label("Interact with the window normally.", Font, UiTheme.Muted);
         toggleText.Controls.Add(throughHint, 0, 1);
         through = new UiToggle {
             Dock = DockStyle.Fill, Margin = Padding.Empty, Font = Font, TabIndex = 0,
-            AccessibleName = "Tıklama geçişi",
-            AccessibleDescription = "Açıkken tıklamalar alttaki pencereye gider. Boşluk tuşuyla değiştirin."
+            AccessibleName = "Click-through",
+            AccessibleDescription = "When on, clicks pass through. Press Space to toggle."
         };
         toggleRow.Controls.Add(toggleText, 0, 0); toggleRow.Controls.Add(through, 1, 0);
         detail.Controls.Add(toggleRow, 0, 2);
 
         TableLayoutPanel actions = Grid(-50, -50);
         actions.TabIndex = 2;
-        pin = MakeButton("Sabitle", delegate {
+        pin = MakeButton("Pin", delegate {
             IntPtr h = SelectedHandle();
             Item choice = windows.SelectedItem;
             if (choice == null) return;
@@ -627,7 +627,7 @@ sealed class Panel : Form
                 RememberPin(h);
             }, h);
         }, false, false);
-        release = MakeButton("Serbest bırak", delegate {
+        release = MakeButton("Unpin", delegate {
             IntPtr h = SelectedHandle();
             Perform(delegate { CheckRestore(manager.Restore(h)); }, h);
         }, false, false);
@@ -636,7 +636,7 @@ sealed class Panel : Form
         pin.TabIndex = 0; release.TabIndex = 1;
         actions.Controls.Add(pin, 0, 0); actions.Controls.Add(release, 1, 0);
         detail.Controls.Add(actions, 0, 4);
-        miniLink = MakeButton("Mini çubuğu aç", delegate {
+        miniLink = MakeButton("Open mini bar", delegate {
             Target t = manager.Find(SelectedHandle());
             if (manager.IsCurrent(t)) mini.Track(t);
         }, false, true);
@@ -647,9 +647,9 @@ sealed class Panel : Form
 
         TableLayoutPanel captureRow = Grid(-100, 124, 152);
         captureRow.TabIndex = 2; captureRow.Padding = new Padding(0, 4, 0, 4);
-        captureRow.Controls.Add(Label("Referans görüntü", heading, UiTheme.Text), 0, 0);
-        UiButton captureNow = MakeButton("Görüntü al", delegate { capture.Request(false); }, false, false);
-        UiButton captureSettings = MakeButton("Görüntü ayarları", delegate { capture.OpenSettings(); }, false, true);
+        captureRow.Controls.Add(Label("Reference image", heading, UiTheme.Text), 0, 0);
+        UiButton captureNow = MakeButton("Capture", delegate { capture.Request(false); }, false, false);
+        UiButton captureSettings = MakeButton("Capture settings", delegate { capture.OpenSettings(); }, false, true);
         captureNow.TabIndex = 0; captureSettings.TabIndex = 1;
         captureNow.Margin = new Padding(0, 0, 6, 0);
         captureRow.Controls.Add(captureNow, 1, 0); captureRow.Controls.Add(captureSettings, 2, 0);
@@ -662,12 +662,12 @@ sealed class Panel : Form
         oledText.RowCount = 2; oledText.RowStyles.Clear();
         oledText.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
         oledText.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-        oledText.Controls.Add(Label("OLED kaydırma", heading, UiTheme.Text), 0, 0);
-        oledText.Controls.Add(Label("Tüm sabit pencereler · 30 saniyede bir ±2 piksel", Font, UiTheme.Muted), 0, 1);
+        oledText.Controls.Add(Label("OLED pixel shift", heading, UiTheme.Text), 0, 0);
+        oledText.Controls.Add(Label("All pinned windows · ±2 pixels every 30 seconds", Font, UiTheme.Muted), 0, 1);
         oled = new UiToggle {
             Dock = DockStyle.Fill, Margin = Padding.Empty, Font = Font, Checked = true, TabIndex = 0,
-            AccessibleName = "OLED kaydırma",
-            AccessibleDescription = "Tüm sabit pencereleri 30 saniyede bir en fazla iki piksel kaydırır. Başlangıçta açık."
+            AccessibleName = "OLED pixel shift",
+            AccessibleDescription = "Moves pinned windows up to two pixels every 30 seconds. Enabled by default."
         };
         oledRow.Controls.Add(oledText, 0, 0); oledRow.Controls.Add(oled, 1, 0);
         rootLayout.Controls.Add(oledRow, 0, 4);
@@ -677,15 +677,15 @@ sealed class Panel : Form
         footer.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
         footer.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         TableLayoutPanel stateRow = Grid(-100, 144);
-        status = Label("Sabit pencere yok", Font, UiTheme.Muted);
-        UiButton restoreAll = MakeButton("Tümünü geri al", delegate {
+        status = Label("No pinned windows", Font, UiTheme.Muted);
+        UiButton restoreAll = MakeButton("Unpin all", delegate {
             Perform(delegate { CheckRestore(manager.RestoreAll()); }, SelectedHandle());
         }, false, true);
         restoreAll.TabIndex = 0;
-        restoreAll.AccessibleDescription = "Tüm sabit pencerelerin önceki durumunu geri yükler.";
+        restoreAll.AccessibleDescription = "Restore all pinned windows.";
         stateRow.Controls.Add(status, 0, 0); stateRow.Controls.Add(restoreAll, 1, 0);
         footer.Controls.Add(stateRow, 0, 0);
-        shortcutHints = Label("Ctrl+Alt+F7  Paneli aç    ·    Ctrl+Alt+F10  Tümünü geri al", Font, UiTheme.Muted);
+        shortcutHints = Label("Ctrl+Alt+F7  Show panel    ·    Ctrl+Alt+F10  Unpin all", Font, UiTheme.Muted);
         System.Windows.Forms.Panel footerMessage = new System.Windows.Forms.Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
         footerMessage.Controls.Add(shortcutHints);
         footer.Controls.Add(footerMessage, 0, 1);
@@ -693,18 +693,18 @@ sealed class Panel : Form
         keyWarning = Label("", Font, UiTheme.Accent);
         keyWarning.Visible = false;
         footerMessage.Controls.Add(keyWarning);
-        string shortcutHelp = "Ctrl+Alt+F7: paneli göster\nCtrl+Alt+F8: öndeki pencereyi sabitle / geri al\nCtrl+Alt+F9: seçili sabit pencerenin tıklama geçişini değiştir\nCtrl+Alt+F10: tümünü geri al ve paneli göster\nCtrl+Alt+F11: imleç altındaki sabit pencereyi bırak\nCtrl+Alt+Space: ekrandan pencere seç · Esc iptal";
+        string shortcutHelp = "Ctrl+Alt+F7: show panel\nCtrl+Alt+F8: toggle pin on foreground window\nCtrl+Alt+F9: toggle click-through on selected window\nCtrl+Alt+F10: unpin all and show panel\nCtrl+Alt+F11: unpin window under cursor\nCtrl+Alt+Space: select window · Esc cancels";
         shortcutHints.AccessibleDescription = shortcutHelp;
         tips.SetToolTip(shortcutHints, shortcutHelp);
-        tips.SetToolTip(title, "Ctrl+Alt+F7: paneli göster; hedefler korunur.");
-        tips.SetToolTip(choose, "Tıklayıp hedef pencereyi seçin veya düğmeyi hedefe sürükleyin. Seçim pencereyi sabitler. Ctrl+Alt+Space · Esc iptal.");
-        tips.SetToolTip(minimize, "Tepsiye gizle. Ctrl+Alt+F7 ile geri açın.");
-        tips.SetToolTip(close, "Tüm pencereleri geri al ve Üstte'yi kapat.");
-        tips.SetToolTip(pin, "Seçili pencereyi bu ayarlarla sabitler. Ctrl+Alt+F8: öndeki pencereyi sabitle / geri al.");
-        tips.SetToolTip(through, "Ctrl+Alt+F9: panelde seçili sabit pencerenin tıklama geçişini değiştir.");
-        tips.SetToolTip(restoreAll, "Ctrl+Alt+F10: tümünü geri al ve paneli göster.");
-        tips.SetToolTip(release, "Seçili pencereyi bırakır. Ctrl+Alt+F11: imleç altındaki sabit pencereyi bırak.");
-        tips.SetToolTip(oled, "Genel ayar: yalnız sabit pencereler kaydırılır; görünürlük değiştirilmez.");
+        tips.SetToolTip(title, "Ctrl+Alt+F7: show panel while keeping targets pinned.");
+        tips.SetToolTip(choose, "Click then select a window, or drag to it. Selection pins the window. Ctrl+Alt+Space · Esc cancels.");
+        tips.SetToolTip(minimize, "Hide to tray. Press Ctrl+Alt+F7 to reopen.");
+        tips.SetToolTip(close, "Restore all windows and exit Üstte.");
+        tips.SetToolTip(pin, "Pin the selected window with these settings. Ctrl+Alt+F8 toggles the foreground window.");
+        tips.SetToolTip(through, "Ctrl+Alt+F9: toggle click-through for the selected pinned window.");
+        tips.SetToolTip(restoreAll, "Ctrl+Alt+F10: unpin all and show panel.");
+        tips.SetToolTip(release, "Unpin the selected window. Ctrl+Alt+F11 unpins the window under the cursor.");
+        tips.SetToolTip(oled, "Global setting: shifts pinned windows without changing opacity.");
 
         mini = new MiniBar(manager, delegate(bool refreshList) {
             if (mini.Current != null) lastOpacity = mini.Current.Percent;
@@ -724,11 +724,11 @@ sealed class Panel : Form
             Renderer = new ToolStripProfessionalRenderer(new UiMenuColors()) { RoundedEdges = false }
         };
         panelAccess = new PanelAccessRestore(this, trayMenu, delegate { return changingVisibility; }, RestorePanelCore);
-        trayMenu.Items.Add("Göster", null, delegate { ShowPanel(); });
-        trayMenu.Items.Add("Mini çubuk", null, delegate { mini.ShowTracked(); });
+        trayMenu.Items.Add("Show", null, delegate { ShowPanel(); });
+        trayMenu.Items.Add("Mini bar", null, delegate { mini.ShowTracked(); });
         capture.AddTray(trayMenu);
-        trayMenu.Items.Add("Tümünü geri al", null, delegate { Perform(delegate { CheckRestore(manager.RestoreAll()); }, SelectedHandle()); });
-        trayMenu.Items.Add("Çık", null, delegate { Close(); });
+        trayMenu.Items.Add("Unpin all", null, delegate { Perform(delegate { CheckRestore(manager.RestoreAll()); }, SelectedHandle()); });
+        trayMenu.Items.Add("Exit", null, delegate { Close(); });
         tray = new NotifyIcon { Icon = AppVisuals.Icon, Text = "Üstte", ContextMenuStrip = trayMenu, Visible = true };
         panelAccess.BindTray(tray);
         oled.CheckedChanged += delegate { string error = manager.SetOled(oled.Checked); UpdateStatus(); if (error != null) Notice(error); };
@@ -751,12 +751,12 @@ sealed class Panel : Form
     void BeginPicker(bool drag)
     {
         if (picker != null) { picker.Cancel(); return; }
-        if (capture != null && capture.Busy) { Notice("Önce görüntü seçimini veya yerleştirmeyi bitirin."); return; }
+        if (capture != null && capture.Busy) { Notice("Finish selecting or positioning the image first."); return; }
         try {
             if (capture != null) capture.PauseReference();
             picker = new InteractionPicker(manager, delegate(PickIdentity chosen) {
                 Perform(delegate {
-                    if (!chosen.Matches()) throw new InvalidOperationException("Hedef kapandı veya kimliği değişti; seçim iptal edildi.");
+                    if (!chosen.Matches()) throw new InvalidOperationException("The target closed or changed. Selection canceled.");
                     manager.Pin(chosen.Handle, lastOpacity, false);
                     RememberPin(chosen.Handle);
                 }, chosen.Handle);
@@ -914,30 +914,30 @@ sealed class Panel : Form
     void UpdateStatus()
     {
         if (mini != null) mini.Sync();
-        count.Text = "Pencereler · " + windows.Items.Count;
-        status.Text = manager.Count == 0 ? "Sabit pencere yok" : manager.Count + " pencere sabit";
+        count.Text = "Windows · " + windows.Items.Count;
+        status.Text = manager.Count == 0 ? "No pinned windows" : manager.Count + " windows pinned";
         status.AccessibleDescription = status.Text;
         tips.SetToolTip(status, status.Text);
         UpdateSelectionText();
-        keyWarning.Text = keyErrors.Length == 0 ? "" : "Kısayol hatası · " + keyErrors;
+        keyWarning.Text = keyErrors.Length == 0 ? "" : "Shortcut error · " + keyErrors;
         keyWarning.Visible = keyErrors.Length != 0;
         shortcutHints.Visible = keyErrors.Length == 0;
         keyWarning.AccessibleDescription = keyWarning.Text;
-        tips.SetToolTip(keyWarning, keyWarning.Text + (keyErrors.Length == 0 ? "" : "\nCtrl+Alt birleşimi kaydedilemedi. Sayılar Windows hata kodlarıdır."));
+        tips.SetToolTip(keyWarning, keyWarning.Text + (keyErrors.Length == 0 ? "" : "\nCould not register Ctrl+Alt shortcut. Numbers are Windows error codes."));
     }
     void UpdateSelectionText()
     {
         Item selected = windows.SelectedItem;
         Target t = manager.Find(SelectedHandle());
-        targetTitle.Text = selected == null ? "Pencerenizi seçin" : selected.Name;
+        targetTitle.Text = selected == null ? "Select a window" : selected.Name;
         targetTitle.AccessibleDescription = targetTitle.Text;
-        tips.SetToolTip(targetTitle, selected == null ? "Ekrandan veya listeden bir pencere seçin." : selected.Name);
-        targetState.Text = t != null ? (t.Releasing ? "Geri alma bekliyor" : "Sabit") : selected == null ? "Seçim yok" : "Sabitlemeye hazır";
+        tips.SetToolTip(targetTitle, selected == null ? "Select a window on screen or from the list." : selected.Name);
+        targetState.Text = t != null ? (t.Releasing ? "Restore pending" : "Pinned") : selected == null ? "No selection" : "Ready to pin";
         targetState.ForeColor = t == null ? UiTheme.Muted : UiTheme.Accent;
-        targetHint.Text = selected == null ? "Ekrandan veya soldaki listeden seçin." :
-            t == null ? "Ayarları seçin, ardından sabitleyin." : "Değişiklikler bu pencereye uygulanır.";
-        throughHint.Text = selected == null ? "Önce bir pencere seçin." : through.Checked ? "Tıklamalar alttaki pencereye gider." : "Pencereyle normal etkileşim.";
-        pin.Text = t == null ? "Sabitle" : "Yeniden sabitle";
+        targetHint.Text = selected == null ? "Select a window on screen or from the list." :
+            t == null ? "Choose settings, then pin." : "Changes apply to this window.";
+        throughHint.Text = selected == null ? "Select a window first." : through.Checked ? "Clicks pass through to the window below." : "Interact with the window normally.";
+        pin.Text = t == null ? "Pin" : "Repin";
     }
     void RefreshList(IntPtr preferred, bool quiet = false)
     {
@@ -954,7 +954,7 @@ sealed class Panel : Form
                     if (identity.Matches()) items.Add(new Item(identity, title, manager.Find(h) != null));
                 }
                 return true;
-            }, IntPtr.Zero)) throw Native.Error("Pencere listesi alınamadı");
+            }, IntPtr.Zero)) throw Native.Error("Could not list windows");
             items.Sort(delegate(Item a, Item b) { return String.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase); });
             syncing = true;
             windows.BeginUpdate();
@@ -981,7 +981,7 @@ sealed class Panel : Form
             if (Native.RegisterHotKey(Handle, id, PanelModifiers | 0x4000U, key)) registeredKeys.Add(id, key);
             else {
                 int code = Marshal.GetLastWin32Error();
-                errors.Add(((Keys)key).ToString() + ": " + (code == 1409 ? "kullanımda" : code.ToString()));
+                errors.Add(((Keys)key).ToString() + ": " + (code == 1409 ? "in use" : code.ToString()));
             }
         }
         keyErrors = String.Join(" · ", errors.ToArray());
@@ -1019,7 +1019,7 @@ sealed class Panel : Form
             }
             else if (id == 9) Perform(delegate {
                 Target t = manager.Find(active);
-                if (t == null) throw new InvalidOperationException("Önce bir pencere sabitleyin veya listeden bir sabit seçin.");
+                if (t == null) throw new InvalidOperationException("Pin a window or select a pinned window first.");
                 manager.Pin(t.Handle, t.Percent, !t.Through);
             }, SelectedHandle());
             else if (id == 10) {
@@ -1029,7 +1029,7 @@ sealed class Panel : Form
             else if (id == 11) {
                 try {
                     Target t = manager.FindControlledAt(Native.Cursor());
-                    if (t == null) Notice("İmleç altında sabit pencere yok.");
+                    if (t == null) Notice("No pinned window under the cursor.");
                     else { string error = manager.Restore(t.Handle); RefreshList(SelectedHandle(), true); if (error != null) Notice(error); }
                 }
                 catch (Exception error) { Notice(error.Message); }
@@ -1063,7 +1063,7 @@ sealed class Panel : Form
         if (error != null) {
             e.Cancel = true;
             ShowPanel();
-            Report("Bazı pencereler geri alınamadı; kapanış iptal edildi.\n" + error);
+            Report("Some windows could not be restored. Exit canceled.\n" + error);
             RefreshList(SelectedHandle());
             return;
         }
@@ -1134,8 +1134,8 @@ static class Program
             if (Native.PostMessage(existing, Panel.ShowMessage, IntPtr.Zero, IntPtr.Zero)) return 0;
         }
         throw new InvalidOperationException(otherCopy
-            ? "Üstte'nin başka bir kopyası çalışıyor. Sistem tepsisinde Üstte'ye sağ tıklayıp Çık'ı seçin ve bu kopyayı yeniden açın."
-            : "Açık Üstte paneline ulaşılamadı. Birkaç saniye sonra yeniden deneyin.");
+            ? "Another copy of Üstte is running. Right-click its tray icon, choose Exit and reopen this copy."
+            : "Could not reach the open Üstte panel. Try again in a few seconds.");
     }
 #if SELF_TESTS
     static void Assert(bool condition, string name, List<string> log)

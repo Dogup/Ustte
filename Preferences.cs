@@ -26,7 +26,7 @@ internal sealed class CapturePreferences
     {
         get {
             string root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            if (String.IsNullOrEmpty(root)) throw new IOException("Yerel ayar klasörü bulunamadı.");
+            if (String.IsNullOrEmpty(root)) throw new IOException("Local settings folder not found.");
             return Path.Combine(root, "Ustte", "capture-v1.txt");
         }
     }
@@ -59,10 +59,10 @@ internal sealed class CapturePreferences
     internal void Validate()
     {
         if (!ValidHotkey(Modifiers, Key))
-            throw new ArgumentException("Ctrl, Alt veya Shift ile bir tuş seçin. F12 ve Üstte'nin mevcut kısayolları kullanılamaz.");
+            throw new ArgumentException("Choose a key with Ctrl, Alt or Shift. F12 and Üstte shortcuts are reserved.");
         if (!Enum.IsDefined(typeof(CaptureSource), Source) || Opacity < 20 || Opacity > 100
             || !ValidRectangle(Bounds, false) || !ValidRectangle(Area, true))
-            throw new ArgumentException("Görüntü ayarlarının değerleri geçersiz.");
+            throw new ArgumentException("Invalid capture settings.");
     }
     static int Number(string text)
     { return Int32.Parse(text, NumberStyles.Integer, CultureInfo.InvariantCulture); }
@@ -103,7 +103,7 @@ internal sealed class CapturePreferences
             return result;
         }
         catch (Exception) {
-            warning = "Kayıtlı görüntü ayarları okunamadı; varsayılanlar kullanılıyor.";
+            warning = "Could not read saved capture settings. Using defaults.";
             return new CapturePreferences();
         }
     }
@@ -129,7 +129,7 @@ internal sealed class CapturePreferences
             temporary = null;
             return null;
         }
-        catch (Exception) { return "Ayarlar bu oturum için uygulandı; diske kaydedilemedi."; }
+        catch (Exception) { return "Settings apply to this session but could not be saved."; }
         finally {
             if (temporary != null) {
                 try { File.Delete(temporary); }

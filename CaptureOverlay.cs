@@ -22,12 +22,12 @@ internal static class CaptureGeometry
     internal static void Require(Rectangle r)
     {
         if (!Valid(r, SystemInformation.VirtualScreen))
-            throw new InvalidOperationException("Yakalama alanı ekran dışında veya çok büyük. En az 2 × 2, en çok 16 milyon piksel seçin.");
+            throw new InvalidOperationException("Capture area is off screen or too large. Select at least 2 × 2 and at most 16 million pixels.");
         foreach (Screen screen in Screen.AllScreens) {
             Rectangle intersection = Rectangle.Intersect(r, screen.Bounds);
             if (intersection.Width > 0 && intersection.Height > 0) return;
         }
-        throw new InvalidOperationException("Seçilen alan bir ekranın üzerinde değil.");
+        throw new InvalidOperationException("The selected area is not on a screen.");
     }
     internal static Rectangle Selection(Point a, Point b, Rectangle desktop)
     {
@@ -42,7 +42,7 @@ internal static class CaptureGeometry
     internal static Rectangle Placement(Rectangle saved, Size image, Rectangle work)
     {
         if (work.Width < 2 || work.Height < 2 || image.Width <= 0 || image.Height <= 0)
-            throw new ArgumentException("Görüntü veya ekran boyutu geçersiz.");
+            throw new ArgumentException("Invalid image or screen size.");
         if (saved == Rectangle.Empty) {
             int marginX = Math.Min(16, (work.Width - 2) / 2);
             int marginY = Math.Min(16, (work.Height - 2) / 2);
@@ -76,7 +76,7 @@ internal static class CaptureVisibility
 
 internal sealed class CaptureShortcutDraft
 {
-    const string Invalid = "Ctrl, Alt veya Shift ile harf, rakam, Space ya da F tuşu kullanın. F12 ve Üstte kısayolları ayrılmıştır.";
+    const string Invalid = "Use Ctrl, Alt or Shift with a letter, number, Space or function key. F12 and Üstte shortcuts are reserved.";
     uint previousModifiers, previousKey;
     internal uint Modifiers { get; private set; }
     internal uint Key { get; private set; }
@@ -87,7 +87,7 @@ internal sealed class CaptureShortcutDraft
     internal CaptureShortcutDraft(uint modifiers, uint key) { SetCandidate(modifiers, key); }
     internal void SetCandidate(uint modifiers, uint key)
     {
-        if (Listening) throw new InvalidOperationException("Önce tuş kaydını bitirin.");
+        if (Listening) throw new InvalidOperationException("Finish recording the shortcut first.");
         Modifiers = modifiers; Key = key; HasInput = false;
         Error = CapturePreferences.ValidHotkey(modifiers, key) ? null : Invalid;
     }
@@ -131,7 +131,7 @@ internal sealed class CaptureShortcutDraft
     }
     internal bool TrySave(Func<uint, uint, bool> commit)
     {
-        if (Listening && !HasInput) { Error = "Önce istediğiniz birleşime basın; Esc ile iptal edebilirsiniz."; return false; }
+        if (Listening && !HasInput) { Error = "Press a shortcut first. Esc cancels."; return false; }
         if (Error != null || !CapturePreferences.ValidHotkey(Modifiers, Key)) {
             if (Error == null) Error = Invalid;
             return false;
@@ -162,22 +162,22 @@ internal sealed class CaptureHotkey : IDisposable
     internal void Assign(uint modifiers, uint key)
     {
         if (!CapturePreferences.ValidHotkey(modifiers, key))
-            throw new ArgumentException("Bu birleşim kullanılamaz. Bir değiştirici ve farklı bir tuş seçin.");
+            throw new ArgumentException("This shortcut is unavailable. Select a modifier and another key.");
         if (ActiveId >= 0 && Modifiers == modifiers && Key == key) return;
         int next = !held.Contains(140) ? 140 : !held.Contains(141) ? 141 : -1;
-        if (next < 0) throw new InvalidOperationException("Önceki kısayol kaydı bırakılamadı; Üstte'yi yeniden açın.");
+        if (next < 0) throw new InvalidOperationException("Could not release previous shortcut. Restart Üstte.");
         if (!Native.RegisterHotKey(window, next, modifiers | 0x4000U, key)) {
             int code = Marshal.GetLastWin32Error();
             throw new InvalidOperationException(code == 1409
-                ? "Bu kısayol başka bir uygulama tarafından kullanılıyor. Önceki kısayol korunuyor."
-                : "Kısayol kaydedilemedi. Farklı bir birleşim seçin; önceki kayıt korunuyor.");
+                ? "Another app uses this shortcut. The previous shortcut is retained."
+                : "Could not register shortcut. Choose another combination. The previous shortcut is retained.");
         }
         held.Add(next);
         if (ActiveId >= 0 && !Native.UnregisterHotKey(window, ActiveId)) {
             bool reverted = Native.UnregisterHotKey(window, next);
             if (reverted) held.Remove(next);
-            throw new InvalidOperationException("Kısayol değiştirilemedi; önceki kısayol korunuyor."
-                + (reverted ? "" : " Yeni kayıt pencere kapanınca bırakılacak; Üstte'yi yeniden açın."));
+            throw new InvalidOperationException("Could not change shortcut. The previous shortcut is retained."
+                + (reverted ? "" : " The new shortcut will be released when the window closes. Restart Üstte."));
         }
         if (ActiveId >= 0) held.Remove(ActiveId);
         ActiveId = next; Modifiers = modifiers; Key = key;
@@ -187,7 +187,7 @@ internal sealed class CaptureHotkey : IDisposable
         foreach (int id in new List<int>(held))
             if (Native.UnregisterHotKey(window, id)) held.Remove(id);
         if (!held.Contains(ActiveId)) ActiveId = -1;
-        return held.Count == 0 ? null : "Bazı kısayol kayıtları pencere kapanınca bırakılacak.";
+        return held.Count == 0 ? null : "Some shortcuts will be released when the window closes.";
     }
     public void Dispose() { Clear(); }
 }
@@ -202,7 +202,7 @@ internal static class CaptureNative
     internal static void Settle()
     {
         try {
-            if (DwmFlush() < 0) throw new InvalidOperationException("Masaüstü görüntüsü hazırlanamadı; yeniden deneyin.");
+            if (DwmFlush() < 0) throw new InvalidOperationException("Could not prepare the desktop image. Try again.");
         }
         catch (DllNotFoundException) { }
         catch (EntryPointNotFoundException) { }
@@ -214,12 +214,12 @@ internal static class CaptureNative
         try {
             using (Graphics graphics = Graphics.FromImage(image)) {
                 IntPtr screen = GetDC(IntPtr.Zero);
-                if (screen == IntPtr.Zero) throw new InvalidOperationException("Ekran görüntüsü okunamadı.");
+                if (screen == IntPtr.Zero) throw new InvalidOperationException("Could not read the screen.");
                 try {
                     IntPtr destination = graphics.GetHdc();
                     try {
                         if (!BitBlt(destination, 0, 0, bounds.Width, bounds.Height, screen, bounds.Left, bounds.Top, 0x40CC0020U))
-                            throw new InvalidOperationException("Ekran görüntüsü alınamadı. Pencere modunda yeniden deneyin.");
+                            throw new InvalidOperationException("Could not capture the screen. Try windowed mode.");
                     }
                     finally { graphics.ReleaseHdc(destination); }
                 }
@@ -247,15 +247,15 @@ internal sealed class ReferenceOverlay : Form
     internal ReferenceOverlay(Action<Rectangle> placed, Action<string> notify)
     {
         this.placed = placed; this.notify = notify;
-        Text = AccessibleName = "Üstte referans görüntüsü";
+        Text = AccessibleName = "Üstte reference image";
         Icon = AppVisuals.Icon;
         Font = ownFont; AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true;
         StartPosition = FormStartPosition.Manual; MinimumSize = new Size(2, 2);
         BackColor = Color.Black; DoubleBuffered = true; ResizeRedraw = true; KeyPreview = true;
         bar = new System.Windows.Forms.Panel { Dock = DockStyle.Top, Height = UiTheme.Unit(this, 34), BackColor = UiTheme.Surface, Visible = false };
-        UiButton done = new UiButton { Text = "Kilitle", AccessibleName = "Görüntüyü kilitle ve tıklama geçişini aç", Dock = DockStyle.Right, Width = UiTheme.Unit(this, 80), Font = Font };
-        UiLabel help = new UiLabel { Text = "Taşı / boyutlandır", Dock = DockStyle.Fill, ForeColor = UiTheme.Text,
+        UiButton done = new UiButton { Text = "Lock", AccessibleName = "Lock image and enable click-through", Dock = DockStyle.Right, Width = UiTheme.Unit(this, 80), Font = Font };
+        UiLabel help = new UiLabel { Text = "Move / resize", Dock = DockStyle.Fill, ForeColor = UiTheme.Text,
             BackColor = UiTheme.Surface, Font = Font, TextAlign = ContentAlignment.MiddleCenter };
         done.Click += delegate { TryLock(); };
         bar.Controls.Add(help); bar.Controls.Add(done); Controls.Add(bar);
@@ -294,10 +294,10 @@ internal sealed class ReferenceOverlay : Form
     }
     internal void Replace(Bitmap next, Rectangle bounds)
     {
-        if (next == null || Object.ReferenceEquals(next, image)) throw new ArgumentException("Yeni görüntü geçersiz.");
+        if (next == null || Object.ReferenceEquals(next, image)) throw new ArgumentException("Invalid new image.");
         if (next.Width < 2 || next.Height < 2 || (long)next.Width * next.Height > 16777216)
-            throw new ArgumentException("Yeni görüntünün boyutu geçersiz.");
-        if (editing) throw new InvalidOperationException("Önce görüntüyü kilitleyin.");
+            throw new ArgumentException("Invalid new image size.");
+        if (editing) throw new InvalidOperationException("Lock the image first.");
         Bitmap previous = image;
         Rectangle previousBounds = Bounds;
         bool wasVisible = Visible;
@@ -412,22 +412,22 @@ internal sealed class CaptureAreaPicker : Form
         StartPosition = FormStartPosition.Manual; Bounds = SystemInformation.VirtualScreen;
         BackColor = Color.Black; Opacity = 0.35; Cursor = Cursors.Cross; KeyPreview = true; DoubleBuffered = true;
         pulse.Tick += delegate {
-            if (DateTime.UtcNow >= deadline) Finish(Rectangle.Empty, "Alan seçimi zaman aşımına uğradı.");
+            if (DateTime.UtcNow >= deadline) Finish(Rectangle.Empty, "Area selection timed out.");
             else if (Native.GetForegroundWindow() != Handle || !Capture)
-                Finish(Rectangle.Empty, "Odak veya fare yakalaması değişti; alan seçimi iptal edildi.");
+                Finish(Rectangle.Empty, "Focus or mouse capture changed. Area selection canceled.");
         };
     }
     protected override CreateParams CreateParams
     { get { CreateParams p = base.CreateParams; p.ExStyle |= 0x80; return p; } }
     internal void Start()
     {
-        if (finishing || started) throw new InvalidOperationException("Alan seçimi yeniden başlatılamaz.");
+        if (finishing || started) throw new InvalidOperationException("Area selection cannot be restarted.");
         deadline = DateTime.UtcNow.AddSeconds(60);
         Show();
         if (Native.GetForegroundWindow() != Handle) Native.SetForegroundWindow(Handle);
-        if (Native.GetForegroundWindow() != Handle) throw new InvalidOperationException("Alan seçimi odağı alınamadı; yeniden deneyin.");
+        if (Native.GetForegroundWindow() != Handle) throw new InvalidOperationException("Could not focus area selection. Try again.");
         Capture = true;
-        if (!Capture) throw new InvalidOperationException("Alan seçimi için fare yakalanamadı.");
+        if (!Capture) throw new InvalidOperationException("Could not capture the mouse for area selection.");
         started = true; pulse.Start();
     }
     internal void Cancel() { Finish(Rectangle.Empty, null); }
@@ -467,15 +467,15 @@ internal sealed class CaptureAreaPicker : Form
     protected override void OnKeyDown(KeyEventArgs e) { e.Handled = e.SuppressKeyPress = true; }
     protected override void OnKeyPress(KeyPressEventArgs e) { e.Handled = true; }
     protected override void OnDeactivate(EventArgs e)
-    { base.OnDeactivate(e); if (started && !finishing) Finish(Rectangle.Empty, "Odak değişti; alan seçimi iptal edildi."); }
+    { base.OnDeactivate(e); if (started && !finishing) Finish(Rectangle.Empty, "Focus changed. Area selection canceled."); }
     protected override void OnMouseCaptureChanged(EventArgs e)
-    { base.OnMouseCaptureChanged(e); if (started && !finishing && !Capture) Finish(Rectangle.Empty, "Fare yakalaması bırakıldı; alan seçimi iptal edildi."); }
+    { base.OnMouseCaptureChanged(e); if (started && !finishing && !Capture) Finish(Rectangle.Empty, "Mouse capture lost. Area selection canceled."); }
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
         Rectangle work = Screen.FromPoint(Control.MousePosition).WorkingArea;
         Point help = PointToClient(new Point(work.Left + 24, work.Top + 24));
-        TextRenderer.DrawText(e.Graphics, "Alanı sürükleyin · Esc / sağ tık: iptal", Font, help, Color.White, Color.Black);
+        TextRenderer.DrawText(e.Graphics, "Drag to select · Esc / right click: cancel", Font, help, Color.White, Color.Black);
         if (selection.Width > 0 && selection.Height > 0) {
             Rectangle local = new Rectangle(PointToClient(selection.Location), selection.Size);
             using (Pen pen = new Pen(Color.White, 3)) e.Graphics.DrawRectangle(pen, local.X, local.Y, local.Width - 1, local.Height - 1);
@@ -521,14 +521,14 @@ internal sealed class CaptureController : IDisposable
     internal string BindingText
     {
         get { return hotkey != null && hotkey.ActiveId >= 0
-            ? "Etkin kısayol: " + CapturePreferences.HotkeyText(hotkey.Modifiers, hotkey.Key)
-            : "Kısayol kayıtlı değil. Görüntü al düğmesini kullanabilirsiniz."; }
+            ? "Active shortcut: " + CapturePreferences.HotkeyText(hotkey.Modifiers, hotkey.Key)
+            : "Shortcut is not registered. Use the Capture button."; }
     }
     internal CaptureController(Panel panel, MiniBar mini, Manager manager, Func<bool> selectionFree, Action<string> notify)
     {
         this.panel = panel; this.mini = mini; this.manager = manager; this.selectionFree = selectionFree; this.notify = notify;
         try { path = CapturePreferences.DefaultPath; preferences = CapturePreferences.Load(path, out startupWarning); }
-        catch (Exception) { preferences = new CapturePreferences(); startupWarning = "Görüntü ayarları bu oturumda saklanacak; yerel ayar klasörü kullanılamıyor."; }
+        catch (Exception) { preferences = new CapturePreferences(); startupWarning = "Capture settings are temporary. The local settings folder is unavailable."; }
         overlay = new ReferenceOverlay(delegate(Rectangle bounds) {
             preferences.Bounds = CaptureGeometry.Placement(bounds, bounds.Size, Screen.FromRectangle(bounds).WorkingArea);
             if (overlay.Bounds != preferences.Bounds) overlay.Bounds = preferences.Bounds;
@@ -554,13 +554,13 @@ internal sealed class CaptureController : IDisposable
     }
     internal void AddTray(ContextMenuStrip menu)
     {
-        ToolStripMenuItem reference = new ToolStripMenuItem("Referans görüntü");
-        reference.DropDownItems.Add("Görüntü al", null, delegate { Request(false); });
-        reference.DropDownItems.Add("Görüntü ayarları", null, delegate { OpenSettings(); });
-        reference.DropDownItems.Add("Alanı yeniden seç", null, delegate { Request(true); });
-        reference.DropDownItems.Add("Göster / gizle", null, delegate { ToggleVisible(); });
-        reference.DropDownItems.Add("Yerleştir / kilitle", null, delegate { TogglePlacement(); });
-        reference.DropDownItems.Add("Görüntüyü kaldır", null, delegate { Clear(); });
+        ToolStripMenuItem reference = new ToolStripMenuItem("Reference image");
+        reference.DropDownItems.Add("Capture", null, delegate { Request(false); });
+        reference.DropDownItems.Add("Capture settings", null, delegate { OpenSettings(); });
+        reference.DropDownItems.Add("Reselect area", null, delegate { Request(true); });
+        reference.DropDownItems.Add("Show / hide", null, delegate { ToggleVisible(); });
+        reference.DropDownItems.Add("Move / lock", null, delegate { TogglePlacement(); });
+        reference.DropDownItems.Add("Clear image", null, delegate { Clear(); });
         menu.Items.Add(reference);
     }
     internal void OpenSettings()
@@ -577,11 +577,11 @@ internal sealed class CaptureController : IDisposable
     internal bool Apply(CapturePreferences proposed, out string error)
     {
         error = null;
-        if (disposed || busy) { error = "Önce yakalamayı bitirin."; return false; }
+        if (disposed || busy) { error = "Finish capturing first."; return false; }
         int previousOpacity = preferences.Opacity;
         try {
             proposed.Validate();
-            if (hotkey == null) throw new InvalidOperationException("Kısayol henüz hazır değil.");
+            if (hotkey == null) throw new InvalidOperationException("Shortcut is not ready yet.");
             overlay.SetPercent(proposed.Opacity);
             try { hotkey.Assign(proposed.Modifiers, proposed.Key); }
             catch {
@@ -603,7 +603,7 @@ internal sealed class CaptureController : IDisposable
     internal void Request(bool reselect)
     {
         if (disposed || busy || !selectionFree()) return;
-        if (overlay.Editing) { notify("Yeni görüntü almadan önce yerleştirmeyi Kilitle ile bitirin."); return; }
+        if (overlay.Editing) { notify("Lock the image position before capturing again."); return; }
         try {
             CaptureSource source = reselect ? CaptureSource.Area : preferences.Source;
             Point pointer = Native.Cursor();
@@ -611,9 +611,9 @@ internal sealed class CaptureController : IDisposable
             if (source == CaptureSource.ForegroundWindow) {
                 IntPtr h = Native.GetForegroundWindow();
                 if (!InteractionNative.Allowed(manager, h))
-                    throw new InvalidOperationException("Yakalamak istediğiniz harici pencereye geçip görüntü kısayolunu kullanın.");
+                    throw new InvalidOperationException("Switch to the external window and use the capture shortcut.");
                 target = PickIdentity.Read(h);
-                if (!target.Matches()) throw new InvalidOperationException("Öndeki pencere değişti; yeniden deneyin.");
+                if (!target.Matches()) throw new InvalidOperationException("The foreground window changed. Try again.");
             }
             busy = true;
             int request = ++generation;
@@ -681,9 +681,9 @@ internal sealed class CaptureController : IDisposable
     {
         if (target == null || !target.Matches() || Native.GetForegroundWindow() != target.Handle
             || !InteractionNative.Allowed(manager, target.Handle))
-            throw new InvalidOperationException("Öndeki pencere değişti veya kapandı; önceki görüntü korundu.");
+            throw new InvalidOperationException("The foreground window changed or closed. Previous image retained.");
         Rectangle bounds = Rectangle.Intersect(Native.Bounds(target.Handle), SystemInformation.VirtualScreen);
-        if (!target.Matches()) throw new InvalidOperationException("Pencere kimliği değişti; önceki görüntü korundu.");
+        if (!target.Matches()) throw new InvalidOperationException("Window identity changed. Previous image retained.");
         return bounds;
     }
     void CompleteCapture(Rectangle selectedArea)
@@ -698,7 +698,7 @@ internal sealed class CaptureController : IDisposable
             CaptureGeometry.Require(captureBounds);
             next = CaptureNative.Grab(captureBounds);
             if (captureTarget != null && (!captureTarget.Matches() || Native.GetForegroundWindow() != captureTarget.Handle))
-                throw new InvalidOperationException("Yakalama sırasında pencere değişti; önceki görüntü korundu.");
+                throw new InvalidOperationException("Window changed during capture. Previous image retained.");
             Rectangle monitorReference = preferences.Bounds == Rectangle.Empty ? captureBounds : preferences.Bounds;
             Rectangle bounds = CaptureGeometry.Placement(preferences.Bounds, next.Size, Screen.FromRectangle(monitorReference).WorkingArea);
             overlay.Replace(next, bounds);
@@ -732,7 +732,7 @@ internal sealed class CaptureController : IDisposable
                 if (form == panel) panel.ShowPassive();
                 else form.Show();
             }
-            catch (Exception) { error = (error == null ? "" : error + "\n") + "Bir Üstte penceresi geri gösterilemedi; tepsi menüsünü kullanın."; }
+            catch (Exception) { error = (error == null ? "" : error + "\n") + "Could not restore an Üstte window. Use the tray menu."; }
         }
         if (error != null) notify(error);
     }
@@ -758,7 +758,7 @@ internal sealed class CaptureController : IDisposable
     {
         if (disposed) return;
         CancelPending();
-        if (!overlay.HasImage) { notify("Önce bir görüntü alın."); return; }
+        if (!overlay.HasImage) { notify("Capture an image first."); return; }
         try {
             if (overlay.Editing) overlay.Lock();
             if (overlay.Visible) overlay.Hide(); else overlay.Show();
@@ -768,7 +768,7 @@ internal sealed class CaptureController : IDisposable
     internal void TogglePlacement()
     {
         if (disposed || busy) return;
-        if (!overlay.HasImage) { notify("Önce bir görüntü alın."); return; }
+        if (!overlay.HasImage) { notify("Capture an image first."); return; }
         try { if (overlay.Editing) overlay.Lock(); else overlay.BeginEdit(); }
         catch (Exception error) { notify(error.Message); }
     }
@@ -809,7 +809,7 @@ internal sealed class CaptureSettings : Form
         this.controller = controller;
         CapturePreferences saved = controller.Settings;
         draft = new CaptureShortcutDraft(saved.Modifiers, saved.Key);
-        Text = AccessibleName = "Referans görüntü ayarları";
+        Text = AccessibleName = "Reference image settings";
         Icon = AppVisuals.Icon;
         Font = ownFont; BackColor = UiTheme.Background; ForeColor = UiTheme.Text; KeyPreview = true;
         AutoScaleDimensions = new SizeF(7F, 17F); AutoScaleMode = AutoScaleMode.Font;
@@ -825,26 +825,26 @@ internal sealed class CaptureSettings : Form
         foreach (int height in new int[] { 28, 34, 64, 30, 34, 30, 36, 38, 80, 38, 38, 46 })
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
         Controls.Add(root);
-        root.Controls.Add(TextLabel("Görüntü kaynağı", false), 0, 0);
-        source = Choice("Görüntü kaynağı"); source.Items.AddRange(new object[] { "Seçilen alan", "İmlecin bulunduğu ekran", "Öndeki harici pencere" });
+        root.Controls.Add(TextLabel("Capture source", false), 0, 0);
+        source = Choice("Capture source"); source.Items.AddRange(new object[] { "Selected area", "Screen under cursor", "Foreground window" });
         source.SelectedIndex = (int)saved.Source; source.TabIndex = 0;
         root.Controls.Add(source, 0, 1);
         hint = TextLabel("", true); hint.ForeColor = UiTheme.Muted;
         root.Controls.Add(hint, 0, 2);
         source.SelectedIndexChanged += delegate { UpdateHint(); }; UpdateHint();
         TableLayoutPanel readout = UiTheme.Grid(-100, 64);
-        readout.Controls.Add(TextLabel("Görüntü görünürlüğü", false), 0, 0);
+        readout.Controls.Add(TextLabel("Image opacity", false), 0, 0);
         number = TextLabel("%" + saved.Opacity, false); number.TextAlign = ContentAlignment.MiddleRight;
         readout.Controls.Add(number, 1, 0); root.Controls.Add(readout, 0, 3);
         opacity = new UiSlider { Dock = DockStyle.Fill, Margin = Padding.Empty, Value = saved.Opacity, Font = Font,
-            AccessibleName = "Referans görüntü görünürlüğü", AccessibleDescription = "Yüzde 20 ile 100. Sabit harici pencerelerin ayarından bağımsızdır.", TabIndex = 1 };
+            AccessibleName = "Reference image opacity", AccessibleDescription = "20 to 100 percent. Independent of pinned window opacity.", TabIndex = 1 };
         opacity.ValueChanged += delegate { number.Text = "%" + opacity.Value; }; root.Controls.Add(opacity, 0, 4);
-        root.Controls.Add(TextLabel("Görüntü alma kısayolu", false), 0, 5);
+        root.Controls.Add(TextLabel("Capture shortcut", false), 0, 5);
         TableLayoutPanel shortcut = UiTheme.Grid(80, 72, 84, -100); shortcut.TabIndex = 2;
         ctrl = Modifier("Ctrl", (saved.Modifiers & 2) != 0, 0);
         alt = Modifier("Alt", (saved.Modifiers & 1) != 0, 1);
         shift = Modifier("Shift", (saved.Modifiers & 4) != 0, 2);
-        key = Choice("Kısayol tuşu"); key.TabIndex = 3;
+        key = Choice("Shortcut key"); key.TabIndex = 3;
         keys.Add(0x20);
         for (uint value = 0x30; value <= 0x39; value++) keys.Add(value);
         for (uint value = 0x41; value <= 0x5A; value++) keys.Add(value);
@@ -854,27 +854,27 @@ internal sealed class CaptureSettings : Form
         shortcut.Controls.Add(ctrl, 0, 0); shortcut.Controls.Add(alt, 1, 0); shortcut.Controls.Add(shift, 2, 0); shortcut.Controls.Add(key, 3, 0);
         root.Controls.Add(shortcut, 0, 6);
         TableLayoutPanel recording = UiTheme.Grid(-65, -35); recording.TabIndex = 3;
-        recordShortcut = Button("Kısayol kaydet", BeginRecording, 0);
-        recordShortcut.AccessibleDescription = "Birleşime basın. Kaydet veya Enter uygular; Esc iptal eder.";
-        cancelShortcut = Button("Kaydı iptal", CancelRecording, 1);
+        recordShortcut = Button("Record shortcut", BeginRecording, 0);
+        recordShortcut.AccessibleDescription = "Press a shortcut. Save or Enter applies it. Esc cancels.";
+        cancelShortcut = Button("Cancel recording", CancelRecording, 1);
         recording.Controls.Add(recordShortcut, 0, 0); recording.Controls.Add(cancelShortcut, 1, 0);
         root.Controls.Add(recording, 0, 7);
         binding = TextLabel(controller.BindingText, true); binding.ForeColor = UiTheme.Muted;
         root.Controls.Add(binding, 0, 8);
         TableLayoutPanel positioning = UiTheme.Grid(-50, -50); positioning.TabIndex = 4;
-        positioning.Controls.Add(Button("Alanı yeniden seç", delegate { RunAction(delegate { controller.Request(true); }); }, 0), 0, 0);
-        positioning.Controls.Add(Button("Yerleştir / kilitle", delegate { RunAction(controller.TogglePlacement); }, 1), 1, 0);
+        positioning.Controls.Add(Button("Reselect area", delegate { RunAction(delegate { controller.Request(true); }); }, 0), 0, 0);
+        positioning.Controls.Add(Button("Move / lock", delegate { RunAction(controller.TogglePlacement); }, 1), 1, 0);
         root.Controls.Add(positioning, 0, 9);
         TableLayoutPanel visibility = UiTheme.Grid(-50, -50); visibility.TabIndex = 5;
-        visibility.Controls.Add(Button("Göster / gizle", delegate { RunAction(controller.ToggleVisible); }, 0), 0, 0);
-        visibility.Controls.Add(Button("Görüntüyü kaldır", delegate { RunAction(controller.Clear); }, 1), 1, 0);
+        visibility.Controls.Add(Button("Show / hide", delegate { RunAction(controller.ToggleVisible); }, 0), 0, 0);
+        visibility.Controls.Add(Button("Clear image", delegate { RunAction(controller.Clear); }, 1), 1, 0);
         root.Controls.Add(visibility, 0, 10);
         TableLayoutPanel actions = UiTheme.Grid(-34, -33, -33); actions.TabIndex = 6;
-        save = Button("Kaydet", SaveSettings, 0);
-        save.AccessibleDescription = "Ayarları uygula, kısayolu Windows'a kaydet ve diske yaz.";
+        save = Button("Save", SaveSettings, 0);
+        save.AccessibleDescription = "Apply settings, register the shortcut and save to disk.";
         actions.Controls.Add(save, 0, 0);
-        actions.Controls.Add(Button("Görüntü al", delegate { RunAction(delegate { controller.Request(false); }); }, 1), 1, 0);
-        actions.Controls.Add(Button("Kapat", Close, 2), 2, 0);
+        actions.Controls.Add(Button("Capture", delegate { RunAction(delegate { controller.Request(false); }); }, 1), 1, 0);
+        actions.Controls.Add(Button("Close", Close, 2), 2, 0);
         root.Controls.Add(actions, 0, 11);
         AcceptButton = save;
         ctrl.CheckedChanged += delegate { ManualCandidate(); };
@@ -890,10 +890,10 @@ internal sealed class CaptureSettings : Form
     }
     void UpdateHint()
     {
-        string explanation = source.SelectedIndex == 0 ? "Alanı bir kez seçin; kısayol aynı alanı yeniler."
-            : source.SelectedIndex == 1 ? "Kısayola bastığınız anda imlecin bulunduğu ekran alınır."
-            : "Harici pencereye geçip kısayola basın; görünen ekran bölgesi alınır.";
-        hint.Text = explanation + " Korumalı veya özel tam ekran içerik boş çıkabilir.";
+        string explanation = source.SelectedIndex == 0 ? "Select an area once. The shortcut refreshes that area."
+            : source.SelectedIndex == 1 ? "Capture the screen under the cursor when the shortcut is pressed."
+            : "Switch to an external window and press the shortcut to capture its visible screen area.";
+        hint.Text = explanation + " Protected or exclusive fullscreen content may appear blank.";
     }
     UiLabel TextLabel(string text, bool wrap)
     {
@@ -934,14 +934,14 @@ internal sealed class CaptureSettings : Form
         }
         finally { syncingShortcut = false; }
         ctrl.Enabled = alt.Enabled = shift.Enabled = key.Enabled = !draft.Listening;
-        recordShortcut.Text = recordShortcut.AccessibleName = draft.Listening ? "Tuşlara bas…" : "Kısayol kaydet";
+        recordShortcut.Text = recordShortcut.AccessibleName = draft.Listening ? "Press keys…" : "Record shortcut";
         cancelShortcut.Enabled = draft.Listening;
         string candidate = CapturePreferences.ValidHotkey(draft.Modifiers, draft.Key)
-            ? CapturePreferences.HotkeyText(draft.Modifiers, draft.Key) : "Geçersiz birleşim";
+            ? CapturePreferences.HotkeyText(draft.Modifiers, draft.Key) : "Invalid shortcut";
         string prompt = draft.Listening
-            ? (draft.HasInput ? "Aday: " + candidate + " · Kaydet / Enter: uygula; Esc: iptal."
-                : "Ctrl, Alt veya Shift ile tuşlara basın; Esc: iptal.")
-            : "Aday: " + candidate + " · Değişiklikler Kaydet ile uygulanır. Diğer düğmeler kayıtlı ayarları kullanır.";
+            ? (draft.HasInput ? "Candidate: " + candidate + " · Save / Enter applies. Esc cancels."
+                : "Press a key with Ctrl, Alt or Shift. Esc cancels.")
+            : "Candidate: " + candidate + " · Save applies changes. Other buttons use saved settings.";
         binding.Text = controller.BindingText + "\n" + (message ?? draft.Error ?? prompt);
         binding.ForeColor = message != null || draft.Error != null ? UiTheme.Accent : UiTheme.Muted;
     }
@@ -953,7 +953,7 @@ internal sealed class CaptureSettings : Form
     {
         if (draft == null || !draft.Listening) return;
         draft.Cancel();
-        UpdateRecording("Kısayol kaydı iptal edildi; etkin kısayol değişmedi.");
+        UpdateRecording("Shortcut recording canceled. The active shortcut is unchanged.");
     }
     internal bool RecordHotkey(IntPtr packed)
     {
@@ -970,7 +970,7 @@ internal sealed class CaptureSettings : Form
             proposed.Modifiers = modifiers; proposed.Key = selectedKey;
             return controller.Apply(proposed, out error);
         });
-        UpdateRecording(applied ? (error ?? "Kaydedildi.") : (error ?? draft.Error));
+        UpdateRecording(applied ? (error ?? "Saved.") : (error ?? draft.Error));
     }
     void RunAction(Action action)
     {

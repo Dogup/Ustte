@@ -16,7 +16,7 @@ sealed class PickIdentity
     internal static PickIdentity Read(IntPtr h)
     {
         uint pid; uint tid = Native.GetWindowThreadProcessId(h, out pid);
-        if (tid == 0) throw Native.Error("Seçim kimliği okunamadı");
+        if (tid == 0) throw Native.Error("Could not read window identity");
         return new PickIdentity(h, pid, tid);
     }
     internal bool Matches()
@@ -60,12 +60,12 @@ static class InteractionNative
         Rectangle bounds = Native.Bounds(h);
         if (!bounds.Contains(point)) return false;
         IntPtr region = CreateRectRgn(0, 0, 0, 0);
-        if (region == IntPtr.Zero) throw Native.Error("Seçim bölgesi oluşturulamadı");
+        if (region == IntPtr.Zero) throw Native.Error("Could not create selection region");
         try {
             int kind = GetWindowRgn(h, region);
             return kind == 0 || PtInRegion(region, point.X - bounds.Left, point.Y - bounds.Top);
         }
-        finally { if (!DeleteObject(region)) throw Native.Error("Seçim bölgesi bırakılamadı"); }
+        finally { if (!DeleteObject(region)) throw Native.Error("Could not release selection region"); }
     }
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     static bool VisibleSurface(IntPtr h)
@@ -106,8 +106,8 @@ sealed class PickerButton : Button
     bool transferred, queued;
     internal PickerButton(Action<bool> begin)
     {
-        this.begin = begin; Text = AccessibleName = "Pencere seç";
-        AccessibleDescription = "Sürükleyerek seçin veya Enter ve ardından hedef pencereye tıklayın. Esc iptal.";
+        this.begin = begin; Text = AccessibleName = "Select window";
+        AccessibleDescription = "Drag to select, or press Enter and click a window. Esc cancels.";
         FlatStyle = FlatStyle.Flat; FlatAppearance.BorderSize = 0; UseVisualStyleBackColor = false;
         BackColor = UiTheme.Surface; ForeColor = UiTheme.Text;
         SetStyle(ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
@@ -187,7 +187,7 @@ sealed class PickAdornment : Form
         FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true;
         StartPosition = FormStartPosition.Manual; BackColor = border ? UiTheme.Accent : UiTheme.Surface;
         if (!border) Controls.Add(new UiLabel {
-            Text = "Seç: tıkla / bırak   ·   Esc: iptal", Dock = DockStyle.Fill,
+            Text = "Select: click / release   ·   Esc: cancel", Dock = DockStyle.Fill,
             ForeColor = UiTheme.Text, BackColor = UiTheme.Surface, TextAlign = ContentAlignment.MiddleCenter,
             Font = helpFont, UseMnemonic = false
         });
@@ -270,12 +270,12 @@ sealed class InteractionPicker : Form
     }
     internal void Start(bool drag)
     {
-        if (started || finishing || cleaned) throw new InvalidOperationException("Bu seçim oturumu yeniden başlatılamaz.");
+        if (started || finishing || cleaned) throw new InvalidOperationException("This selection session cannot be restarted.");
         pressed = drag; deadline = DateTime.UtcNow.AddSeconds(30);
         try {
             // Destruction notifications only; no mouse or keyboard hooks.
             hook = InteractionNative.SetWinEventHook(0x8001, 0x8001, IntPtr.Zero, lifetime, 0, 0, 0);
-            if (hook == IntPtr.Zero) throw Native.Error("Seçim kimlik izleyicisi başlatılamadı");
+            if (hook == IntPtr.Zero) throw Native.Error("Could not start selection identity watcher");
             Show();
             Rectangle area = Screen.FromPoint(Native.Cursor()).WorkingArea;
             help.Bounds = MiniBar.Constrain(new Rectangle(area.Left + (area.Width - 360) / 2, area.Top + 16, 360, 28), area, false);
@@ -286,10 +286,10 @@ sealed class InteractionPicker : Form
             Activate();
             if (Native.GetForegroundWindow() != Handle) Native.SetForegroundWindow(Handle);
             if (Native.GetForegroundWindow() != Handle)
-                throw new InvalidOperationException("Seçim odağı alınamadı; yeniden deneyin.");
+                throw new InvalidOperationException("Could not focus selection. Try again.");
             Capture = true;
             if (InteractionNative.GetCapture() != Handle)
-                throw new InvalidOperationException("Seçim için fare yakalanamadı.");
+                throw new InvalidOperationException("Could not capture the mouse for selection.");
             started = true;
             Trace(drag ? "start-drag" : "start-click");
             UpdatePoint(Native.Cursor());
@@ -307,13 +307,13 @@ sealed class InteractionPicker : Form
     {
         if (!started || finishing || cleaned || !IsHandleCreated) return false;
         if (DateTime.UtcNow >= deadline) {
-            Trace("timeout"); LostInteraction("Pencere seçimi zaman aşımına uğradı."); return false;
+            Trace("timeout"); LostInteraction("Window selection timed out."); return false;
         }
         if (Native.GetForegroundWindow() != Handle) {
-            Trace("focus-lost"); LostInteraction("Odak değiştiği için pencere seçimi iptal edildi."); return false;
+            Trace("focus-lost"); LostInteraction("Window selection canceled because focus changed."); return false;
         }
         if (InteractionNative.GetCapture() != Handle) {
-            Trace("capture-lost"); LostInteraction("Fare yakalaması bırakıldığı için pencere seçimi iptal edildi."); return false;
+            Trace("capture-lost"); LostInteraction("Window selection canceled because mouse capture was lost."); return false;
         }
         return true;
     }
@@ -329,7 +329,7 @@ sealed class InteractionPicker : Form
         }
         catch (InvalidOperationException) {
             checkQueued = false;
-            LostInteraction("Pencere seçimi oturumu kapandı.");
+            LostInteraction("Window selection session closed.");
         }
     }
     protected override void WndProc(ref Message m)
@@ -353,7 +353,7 @@ sealed class InteractionPicker : Form
         }
         if (m.Msg == 0x1F && started && !finishing) {
             Trace("cancel-mode");
-            LostInteraction("Windows pencere seçimini iptal etti.");
+            LostInteraction("Windows canceled window selection.");
             m.Result = IntPtr.Zero;
             return;
         }
@@ -387,7 +387,7 @@ sealed class InteractionPicker : Form
         try {
             UpdatePoint(PointToScreen(e.Location));
             if (!ValidateInteraction()) return;
-            Complete(hover, hover == null ? "Burada seçilebilir bir harici pencere yok." : null);
+            Complete(hover, hover == null ? "There is no selectable external window here." : null);
         }
         catch (Exception error) { Complete(null, error.Message); }
     }
@@ -418,7 +418,7 @@ sealed class InteractionPicker : Form
     {
         if (finishing) return;
         finishing = true;
-        if (chosen != null && !chosen.Matches()) { chosen = null; error = "Hedef kimliği değişti; seçim iptal edildi."; }
+        if (chosen != null && !chosen.Matches()) { chosen = null; error = "The target changed. Selection canceled."; }
         Trace(chosen == null ? "complete-cancel" : "complete-pick");
         Dispose(); ended();
         if (cleanupError != null) { report(cleanupError); return; }
@@ -436,7 +436,7 @@ sealed class InteractionPicker : Form
                 if (InteractionNative.UnhookWinEvent(hook)) {
                     retainedHooks.Remove(hook); hook = IntPtr.Zero;
                 }
-                else cleanupError = Native.Error("Seçim kimlik izleyicisi kapatılamadı").Message;
+                else cleanupError = Native.Error("Could not stop selection identity watcher").Message;
             }
             frame.Dispose(); help.Dispose();
         }
@@ -468,7 +468,7 @@ sealed class MiniBar : Form
     {
         this.manager = manager; this.changed = changed; this.panel = panel; this.notify = notify;
         Font = ownFont; BackColor = UiTheme.Background; ForeColor = UiTheme.Text;
-        Text = AccessibleName = "Üstte mini çubuk"; FormBorderStyle = FormBorderStyle.None;
+        Text = AccessibleName = "Üstte mini bar"; FormBorderStyle = FormBorderStyle.None;
         Icon = AppVisuals.Icon;
         ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual;
         AutoScaleDimensions = new SizeF(7F, 17F); AutoScaleMode = AutoScaleMode.Font;
@@ -484,11 +484,11 @@ sealed class MiniBar : Form
         TableLayoutPanel header = UiTheme.Grid(-100, 64, 32);
         header.TabIndex = 0;
         title = TextLabel(""); title.Font = titleFont; title.Margin = new Padding(0, 0, 8, 0);
-        title.AccessibleName = "Mini çubuğun bağlı olduğu pencere";
+        title.AccessibleName = "Window linked to the mini bar";
         UiButton open = AddButton("Panel", delegate { Run(delegate(Target t) { panel(t); }, false); }, true);
-        open.TabIndex = 0; open.AccessibleName = "Bağlı pencereyi tam panelde aç";
+        open.TabIndex = 0; open.AccessibleName = "Open linked window in panel";
         UiButton hide = AddButton("−", delegate { Hide(); }, true);
-        hide.TabIndex = 1; hide.AccessibleName = "Mini çubuğu gizle";
+        hide.TabIndex = 1; hide.AccessibleName = "Hide mini bar";
         header.Controls.Add(title, 0, 0); header.Controls.Add(open, 1, 0); header.Controls.Add(hide, 2, 0);
         root.Controls.Add(header, 0, 0);
 
@@ -499,12 +499,12 @@ sealed class MiniBar : Form
         adjustment.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));
         adjustment.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         TableLayoutPanel readout = UiTheme.Grid(-100, 60);
-        Label opacityLabel = TextLabel("Görünürlük"); opacityLabel.ForeColor = UiTheme.Muted;
+        Label opacityLabel = TextLabel("Opacity"); opacityLabel.ForeColor = UiTheme.Muted;
         number = TextLabel("—"); number.Font = numberFont; number.TextAlign = ContentAlignment.MiddleRight;
         readout.Controls.Add(opacityLabel, 0, 0); readout.Controls.Add(number, 1, 0);
         Slider = new UiSlider {
             Name = "MiniOpacity", Dock = DockStyle.Fill, Margin = Padding.Empty, Font = Font, TabIndex = 0,
-            AccessibleName = "Mini görünürlük", AccessibleDescription = "Yüzde 20 ile 100. Oklar bir, Page Up ve Page Down on adım; Home 20, End 100."
+            AccessibleName = "Mini bar opacity", AccessibleDescription = "20 to 100 percent. Arrows change by one, Page Up and Down by ten. Home 20, End 100."
         };
         adjustment.Controls.Add(readout, 0, 0); adjustment.Controls.Add(Slider, 0, 1);
         controls.Controls.Add(adjustment, 0, 0);
@@ -513,28 +513,28 @@ sealed class MiniBar : Form
         mouse.TabIndex = 1; mouse.RowCount = 2; mouse.RowStyles.Clear();
         mouse.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));
         mouse.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        Label mouseLabel = TextLabel("Tıklama geçişi"); mouseLabel.ForeColor = UiTheme.Muted;
+        Label mouseLabel = TextLabel("Click-through"); mouseLabel.ForeColor = UiTheme.Muted;
         mouse.Controls.Add(mouseLabel, 0, 0);
         TableLayoutPanel mode = UiTheme.Grid(-100, 52);
-        throughMode = TextLabel("Kapalı");
+        throughMode = TextLabel("Off");
         Through = new UiToggle {
             Name = "MiniThrough", Dock = DockStyle.Fill, Margin = Padding.Empty, Font = Font, TabIndex = 0,
-            AccessibleName = "Mini tıklama geçişi", AccessibleDescription = "Yalnız mini çubuğun bağlı olduğu pencere. Açıkken tıklamalar alttaki pencereye gider."
+            AccessibleName = "Mini bar click-through", AccessibleDescription = "Applies to the linked window. When on, clicks pass through."
         };
         mode.Controls.Add(throughMode, 0, 0); mode.Controls.Add(Through, 1, 0);
         mouse.Controls.Add(mode, 0, 1);
         controls.Controls.Add(mouse, 2, 0);
-        release = AddButton("Serbest bırak", ReleaseTarget, false);
+        release = AddButton("Unpin", ReleaseTarget, false);
         release.TabIndex = 2; release.Margin = new Padding(0, 6, 0, 6);
         controls.Controls.Add(release, 4, 0);
         root.Controls.Add(controls, 0, 1);
         state = TextLabel(""); state.ForeColor = UiTheme.Muted;
         root.Controls.Add(state, 0, 2);
-        tips.SetToolTip(open, "Bağlı pencereyi tam panelde aç. Diğer hedefler değişmez.");
-        tips.SetToolTip(hide, "Yalnız mini çubuğu gizle; pencere sabit kalır.");
-        tips.SetToolTip(release, "Bağlı pencerenin önceki ayarlarını geri yükle.");
-        tips.SetToolTip(Through, "Açık: tıklamalar alttaki pencereye gider. Kapalı: pencereyle normal etkileşim.");
-        tips.SetToolTip(Slider, "Görünürlük: %20–100. Ok tuşlarıyla da ayarlayabilirsiniz.");
+        tips.SetToolTip(open, "Open the linked window in the panel. Other targets remain unchanged.");
+        tips.SetToolTip(hide, "Hide the mini bar. The window remains pinned.");
+        tips.SetToolTip(release, "Restore the linked window settings.");
+        tips.SetToolTip(Through, "On: clicks pass through. Off: interact with the window.");
+        tips.SetToolTip(Slider, "Opacity: 20–100%. Arrow keys also adjust the value.");
         Slider.ValueChanged += delegate { if (!syncing) Apply(); };
         Through.CheckedChanged += delegate { if (!syncing) Apply(); };
         AttachDrag(this); AttachDrag(root); AttachDrag(header); AttachDrag(controls);
@@ -589,17 +589,17 @@ sealed class MiniBar : Form
         try {
             uint ex = Native.ExStyle(current.Handle), color, flags; byte alpha = 255;
             if ((ex & Native.Layered) != 0 && !Native.GetLayeredWindowAttributes(current.Handle, out color, out alpha, out flags))
-                throw Native.Error("Mini çubuk saydamlığı okunamadı");
+                throw Native.Error("Could not read mini bar opacity");
             if (!manager.IsCurrent(current)) { current = null; SetEnabled(false); Hide(); return; }
             int actual = (alpha * 100 + 127) / 255;
             Slider.Value = Math.Max(20, Math.Min(100, actual)); number.Text = "%" + actual;
             Through.Checked = (ex & (Native.Layered | Native.Transparent)) == (Native.Layered | Native.Transparent);
-            throughMode.Text = Through.Checked ? "Açık" : "Kapalı";
+            throughMode.Text = Through.Checked ? "On" : "Off";
             throughMode.ForeColor = Through.Checked ? UiTheme.Accent : UiTheme.Text;
             title.Text = Native.Title(current.Handle); tips.SetToolTip(title, title.Text);
             List<string> facts = new List<string>();
-            facts.Add((ex & Native.Topmost) != 0 ? "Sabit" : "Üstte değil");
-            if (manager.OledEnabled) facts.Add("OLED açık");
+            facts.Add((ex & Native.Topmost) != 0 ? "Pinned" : "Not on top");
+            if (manager.OledEnabled) facts.Add("OLED on");
             state.Text = String.Join(" · ", facts.ToArray());
             state.ForeColor = (ex & Native.Topmost) != 0 ? UiTheme.Accent : UiTheme.Muted;
             SetEnabled(true); lastError = null;
@@ -614,7 +614,7 @@ sealed class MiniBar : Form
     {
         try {
             Target t = current;
-            if (!manager.IsCurrent(t) || t.Releasing) throw new InvalidOperationException("Mini çubuk hedefi kapandı veya kimliği değişti.");
+            if (!manager.IsCurrent(t) || t.Releasing) throw new InvalidOperationException("The mini bar target closed or changed.");
             action(t);
         }
         catch (Exception error) { notify(error.Message, true); }
@@ -971,7 +971,7 @@ static class InteractionTests
             fixtureHandle = IntPtr.Zero;
         }
         catch (InvalidOperationException error) {
-            if (error.Message != "Seçim odağı alınamadı; yeniden deneyin."
+            if (error.Message != "Could not focus selection. Try again."
                 && error.Message != "Fixture foreground permission could not be established."
                 && error.Message != "Fixture could not grant foreground permission to its parent."
                 && error.Message != "Timed out: fixture foreground") throw;
@@ -1063,7 +1063,7 @@ static class InteractionTests
             Check(picker.Cleaned && commits == 0, "owner disposal cleans active selection", log);
             int rejections = 0;
             picker = StartOwn(manager, target, delegate { commits++; }, delegate(string error) {
-                if (error != "Burada seçilebilir bir harici pencere yok.") throw new InvalidOperationException(error);
+                if (error != "There is no selectable external window here.") throw new InvalidOperationException(error);
                 rejections++;
             }, false, ref messageMode, log);
             Point ownPoint = new Point(baseline.Left + 30, baseline.Top + 40);

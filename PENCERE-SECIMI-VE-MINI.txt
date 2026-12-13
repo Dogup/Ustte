@@ -1,0 +1,48 @@
+DOĞRUDAN PENCERE SEÇİMİ
+
+Paneldeki nişangâhlı Pencere seç düğmesini basılı tutup hedef pencerenin
+üzerine sürükle. Aday pencerenin çevresinde ince lime bir çerçeve belirir.
+Bırakınca pencere, son kullanılan görünürlük oranıyla sabitlenir.
+
+Düğmeye yalnız tıklayarak veya Ctrl+Alt+Space ile tıklayarak seçim moduna
+girebilirsin. Ardından hedef pencereye tıkla. Esc ya da sağ tıklama iptal eder.
+Seçim modu 30 saniye sonra veya odağını/fare yakalamasını kaybedince kapanır.
+Zaten sabit olan pencereyi seçmek sabitliğini kaldırmaz; normal fare etkileşimi
+açılır. Kendi paneli, mini çubuğu ve masaüstü/görev çubuğu seçilmez.
+
+Windows seçim penceresine odak izni vermezse seçim iptal edilir ve uyarılır.
+Bu durumda önce Ctrl+Alt+F7 ile paneli açıp seçim düğmesini kullanmayı dene.
+
+MİNİ KONTROL ÇUBUĞU
+
+Yeni bir pencere sabitlediğinde mini çubuk açılır. Bağlı pencerenin adını,
+gerçek görünürlük oranını ve durumunu gösterir. Kaydırıcı görünürlüğü,
+Tıklama geçişi anahtarı yalnız bağlı pencerenin fare geçişini değiştirir.
+Açık / Kapalı etiketi mevcut modu gösterir. Serbest bırak, önceki ayarları
+ve son elle seçilmiş konumu geri yükler.
+
+Panel düğmesi, mini çubuğun bağlı olduğu pencereyi tam panelde seçer.
+Eksi düğmesi yalnız mini çubuğu gizler; pencere sabit kalır. Tepsi menüsündeki
+Mini çubuk komutuyla geri açılır. Tam paneldeki Mini çubuğu aç düğmesi seçili
+sabit pencereye bağlar. Seçili pencereyi değiştirmek mini çubuğun hedefini
+kendiliğinden değiştirmez.
+
+Çubuğu başlığından veya boş/durum alanından taşıyabilirsin. Ekran kenarına
+12 piksel kadar yaklaştırıp bırakınca kenara tutunur. Konum yalnız mevcut
+oturumda tutulur. Hedef kapanırsa mini çubuk gizlenir ve bağı kaldırılır.
+
+MEVCUT KISAYOLLAR
+Ctrl+Alt+F7  Paneli göster.
+Ctrl+Alt+F8  Öndeki pencereyi sabitle / geri al.
+Ctrl+Alt+F9  Tam panelde seçili sabit pencerenin fare geçişini değiştir.
+Ctrl+Alt+F10 Tümünü geri al ve paneli göster.
+Ctrl+Alt+F11 İmleç altındaki sabit pencereyi serbest bırak.
+Ctrl+Alt+Space Ekrandan pencere seç.
+
+YERLEŞİM
+Ana panelin tasarım boyutu 736×676, minimumu 680×644; mini çubuk 528×128.
+Ana panelde liste solda, seçili pencerenin kontrolleri sağdadır.
+Mini çubuk aynı yazı, renk ve kontrol dilini kullanır. Uzun başlıklar
+ayrılan alanda üç noktayla kısaltılır; tam başlık araç ipucunda kalır.
+
+

@@ -1,0 +1,21 @@
+﻿ÜSTTE — ANLIK REFERANS GÖRÜNTÜ
+
+1. Bu klasördeki Ustte.exe dosyasını aç.
+   Başka bir kopya açıksa önce onun tepsi menüsünden Çık'ı seç.
+2. Bulmaca görünürken Ctrl+Alt+F6'ya bas.
+   İmlecin bulunduğu ekran alınır; sol ortada büyük referans görüntüsü kalır.
+   Yaygın 1920x1080 görüntüde 960x540: önceki görüntünün dört katı alan.
+   Ana panel, mini çubuk ve ayarlar geri açılmaz; yalnız görüntü görünür.
+3. Görüntü ayarları > Kısayol kaydet'e bas, istediğin birleşime bas,
+   ardından Kaydet'e bas. Esc kaydı iptal eder; çakışmada eski kısayol korunur.
+4. Saydamlığı aynı ayarlardan değiştirip Kaydet'e bas.
+   Yerleştir / kilitle ile taşı/boyutlandır, ardından Kilitle'ye bas.
+   Normal kullanımda görüntü odağı almaz ve tıklamaları geçirir.
+5. Eski küçük sağ üst konum bir kez sıfırlanır; diğer ayarlar korunur.
+   Bundan sonra elle seçtiğin konum ve boyut hatırlanır.
+   Görüntüler yalnız RAM'dedir; dosyaya kaydedilmez.
+
+Paneli geri aç: Ctrl+Alt+F7 veya tepsi simgesine tek sol tıkla.
+Görüntüyü gizle/kaldır: Görüntü ayarları veya tepside Referans görüntü menüsü.
+Ayrıntılar: EKRAN-GORUNTUSU.txt
+Doğrulanan kontroller ve denenmeyenler: KONTROLLER.txt

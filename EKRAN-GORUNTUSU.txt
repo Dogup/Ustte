@@ -1,0 +1,23 @@
+﻿Üstte — referans görüntü
+
+Hafıza bulmacası görünürken Ctrl+Alt+F6'ya basın: varsayılan olarak imlecin bulunduğu monitörün tüm görünümü alınır. İlk referans çalışma alanının solundan 16 piksel içeride, dikey ortada gösterilir. Yaygın 1920×1080 görüntü için başlangıç boyutu 960×540'tır: önceki 480×270 görüntünün dört katı alan. Görüntü oranı korunur; dar çalışma alanlarında kenar payıyla küçültülür. İlk kullanımda alan seçimi veya onay gerekmez. Referans odak almaz ve tıklamaları geçirir; alttaki uygulamada cevap vermeye devam edebilirsiniz.
+Kısayol görüntüsüne yapay bir bekleme eklenmez. Sonraki yakalamalar yerleştirdiğiniz konumu ve boyutu kullanır. Görüntü ayarlarında Kısayol kaydet'e tıklayın, Ctrl, Alt veya Shift ile istediğiniz tuşa basın ve görünen adayı Kaydet ile uygulayın. Dinleme sırasında Enter da Kaydet işlevini görür; Tab ile düğmelere geçebilirsiniz. Yalnız değiştirici tuşlara basmak aday oluşturmaz. Esc veya ayar penceresinden ayrılmak kaydı iptal edip önceki adayı korur. Elle seçim alanları da kullanılabilir. F12, Windows tuşlu birleşimler ve Üstte'nin mevcut kısayolları kullanılamaz. Dinleme sırasında mevcut görüntü ve panel kısayolları işlem başlatmaz. Aday gösterilmesi etkin kısayolu değiştirmez; yalnız Kaydet kayıt ve disk yazma işlemini başlatır. Geçersiz veya çakışan birleşimde etkin kısayol korunur. Disk yazılamazsa ayarların yalnız bu oturumda uygulandığı belirtilir. Diğer düğmeler kayıtlı ayarları kullanır.
+
+Başarılı yakalamadan sonra Üstte'nin paneli, mini çubuğu ve ayar penceresi gizli kalır; yalnız referans görüntü görünür. Bu davranış kısayol, panel, ayarlar ve tepsi üzerinden yakalamada aynıdır. Hata veya alan seçimini iptal etme durumunda önceki görüntü ve yakalamadan önce görünür olan pencereler geri getirilir.
+
+Kaynaklar:
+- İmlecin bulunduğu ekran (varsayılan): kısayola basıldığında imlecin bulunduğu monitörün tamamını alır.
+- Seçilen alan (isteğe bağlı): bu kaynağı seçerseniz ilk kullanımda sürükleyerek alan belirleyin. Sonraki kısayol aynı alanı doğrudan yeniler. Alanı yeniden seç ile değiştirin. Esc veya sağ tık seçimi iptal eder; önceki görüntü korunur.
+- Öndeki harici pencere: hedef uygulamaya geçip kısayola basın. Pencerenin ekranda görünen dikdörtgeni alınır; üzerini örten başka pencereler görüntüye dahil olabilir.
+
+Yeni görüntü öncekinin yerini alır. Normal durumda üstte durur, odak almaz ve tıklamaları geçirir. Görünürlük ayarı sabit harici pencerelerden bağımsızdır.
+
+Yerleştir / kilitle ile taşıma ve kenarlardan boyutlandırma açılır. Kilitle, Enter veya Esc ile normal kullanıma dönün. Başka bir uygulamaya geçmek de görüntüyü kilitler. Göster / gizle görüntüyü saklar; Görüntüyü kaldır bellekteki görüntüyü bırakır. Bu işlemler panel ayarlarında ve tepside bulunur.
+
+Konum, boyut, görünürlük, kısayol, kaynak ve seçilen alan LocalAppData/Ustte/capture-v1.txt içinde saklanır. Dosya yolu değişmez; yeni kayıt biçimi version=2 kullanır. Eski version=1 ayarları okunurken yalnız eski konum ve boyut sıfırlanır; diğer ayarlar korunur. Sonraki başarılı yakalama yeni büyük sol-orta yerleşimi kullanıp kaydeder. Kaydet de yeni biçimi yazar; bundan sonra elle yerleştirdiğiniz sınırlar yeniden açılışta korunur. Görüntüler yalnız RAM'dedir; dosyaya, panoya veya ağa aktarılmaz. Yeniden açılışta yeni görüntü alınmalıdır. Ekran düzeni değişirse konum kullanılabilir ekrana taşınır ve gerekirse boyut orantılı küçültülür; geçersiz kaynak alanı yeniden seçilir.
+
+Yakalama en çok 16 milyon pikseldir. Korumalı içerik ve bazı özel tam ekran uygulamalar boş görüntü verebilir; pencere veya kenarlıksız pencere modunu deneyin. Bu uygulama evrensel oyun yakalama desteği vaat etmez.
+
+Paneli geri açmak için tepsi simgesine tek sol tıklayın, Göster'i seçin veya Ctrl+Alt+F7 kullanın. Aynı konumdaki uygulamayı yeniden çalıştırmak da açık paneli gösterir. Başka klasördeki bir Üstte kopyası çalışıyorsa önce sistem tepsisinden o kopyanın Çık menüsünü kullanın, sonra istediğiniz kopyayı açın. Başka süreç otomatik kapatılmaz ve farklı kopyaya otomatik devir yapılmaz. Normal kapatma, denetlenen harici pencerelerin önceki durumlarını geri yüklemeye devam eder.
+
+Alan seçimi başlangıç ve bitiş piksellerini içerir. Yeni alan seçilince açık ayarlar penceresindeki kaynak da güncellenir.

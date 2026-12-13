@@ -1,0 +1,53 @@
+﻿HIZLI ERİŞİM
+
+Ctrl+Alt+F7  : Paneli öne getir. Sabit pencerelerin ayarları korunur.
+Ctrl+Alt+F8  : Öndeki pencereyi sabitle; zaten sabitse serbest bırak.
+Ctrl+Alt+F9  : Panelde seçili sabit pencerenin tıklama geçişini aç/kapat.
+Ctrl+Alt+F10 : Bütün pencereleri serbest bırak ve paneli göster.
+Ctrl+Alt+F11 : İmlecin altındaki sabit pencereyi paneli açmadan serbest bırak.
+Ctrl+Alt+Space: Ekrandan tıklayarak veya sürükleyerek pencere seç.
+
+F11 için okumak istediğin sabit pencerenin üzerine imleci götürüp kısayola
+basman yeterli. Tıklama geçişi açıkken de çalışır. Üst üste duran sabit
+pencerelerde en üsttekini seçer.
+
+Küçültme düğmesi paneli sistem tepsisine gizler. Tepsi simgesine tek sol tıkla
+veya sağ tıklayıp Göster'i seç. Paneli aramak yerine F7'yi de kullanabilirsin.
+Ustte.exe dosyasını yeniden açmak mevcut paneli geri getirir.
+Tek sol tıklama paneli açar; sağ tıklama yalnız menüyü açar. Windows odak
+vermiyorsa panel kısa süre üstte görünür; panele tıklayarak kullanabilirsin.
+X veya tepsi menüsündeki Çık, pencereleri geri alıp programı kapatır.
+
+OLED KAYDIRMA
+
+OLED kaydırma başlangıçta açıktır; paneldeki anahtarla kapatılabilir.
+Panelin altındaki OLED satırı genel ayardır; yalnız seçili pencereye ait değildir.
+Yalnız sabitlediğin pencereleri, 30 saniyelik aralıklarla son konumlarının
+en fazla ±2 piksel çevresinde kaydırır. Saydamlık ve boyut korunur.
+
+Pencere öndeyken, fare üzerindeyken veya fare düğmesi basılıyken kaydırmaz.
+Küçültülmüş, büyütülmüş, gizli veya yanıt vermeyen pencereleri kaydırmaz.
+Elle taşıma ve boyutlandırmayı yeni başlangıç konumu olarak benimser.
+Kaydırmayı kapatma ve serbest bırakma, yalnız uygulamanın eklediği küçük
+ofseti kaldırır; son elle seçtiğin konum korunur.
+
+X veya Çık, bütün pencerelerin sabitlemesini, saydamlığını ve tıklama geçişini
+önceki hâline döndürür. OLED konumu temizlenemedi diye kapanış durdurulmaz.
+Küçültülmüş veya büyütülmüş pencereler açılmaz; mevcut yerleşimleri korunur.
+Bu durumda en fazla birkaç piksellik kaydırma kalabilir. Windows asıl pencere
+ayarlarının geri alınmasını reddederse kayıt korunur ve gerçek hata bildirilir.
+
+Bu yardımcı bir pencere kaydırma özelliğidir. OLED yanığını önleme etkinliği
+ölçülmedi; ekranın kendi OLED bakım özelliklerinin yerine geçmez.
+
+OYUN VE KISAYOLLAR
+
+İlk denemeyi kenarlıksız pencere modunda yap. Özel tam ekran ve oyunun
+klavye/odak kısıtlamaları, panelin erişimini etkileyebilir.
+Kısayol başka bir programda kullanılıyorsa hata panelde görünür;
+tepsi menüsü ve düğmeler kullanılabilir.
+
+Windows odak API belgesi:
+https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setforegroundwindow
+OLED bakım bilgisi:
+https://www.lg.com/us/support/help-library/lg-tv-troubleshooting-image-burn-in-CT10000030-20152745607830

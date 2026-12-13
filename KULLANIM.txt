@@ -1,0 +1,64 @@
+﻿ÜSTTE — pencere kontrolü
+
+Kurulum gerektirmeyen Windows x64 aracı. Mevcut bir harici pencereyi
+oyunun üzerinde tutar; görünürlüğünü ve fare etkileşimini ayarlar.
+
+HIZLI BAŞLANGIÇ
+1. Kontrol etmek istediğiniz pencereyi açın.
+2. Pencere seç'e tıklayın, ardından hedef pencereye tıklayın.
+   Alternatif: düğmeyi basılı tutup hedefe sürükleyerek bırakın.
+   Seçim, pencereyi son kullanılan görünürlükle sabitler. Esc / sağ tık iptal.
+3. Listeden seçim yapıyorsanız, sağdaki başlığı kontrol edip Sabitle'ye basın.
+   Liste seçimi tek başına pencereyi değiştirmez. Yenile listeyi günceller.
+4. Görünürlük %20–100 arasındadır; başlangıç %85. Sabit pencerede anında
+   uygulanır. Oklar 1, Page Up/Down 10 adım; Home %20, End %100.
+5. Tıklama geçişi kapalıyken pencereyle normal etkileşim kurabilirsiniz.
+   Açıkken tıklamalar alttaki pencereye gider. Yeniden etkileşmek için
+   anahtarı kapatın veya Ctrl+Alt+F9 kullanın.
+
+PANEL VE MİNİ ÇUBUK
+Sol bölüm açık pencereleri; sağ bölüm seçili pencerenin başlığını,
+sabitlik durumunu ve kontrollerini gösterir. Uzun başlıklar kısaltılır;
+sağdaki başlığın üzerine gelerek tamamını görebilirsiniz.
+Sabit pencerede Yeniden sabitle mevcut sabitleme işlemini tekrar uygular.
+Serbest bırak yalnız seçili pencereyi, Tümünü geri al bütün hedefleri
+önceki ayarlarına döndürür.
+
+Yeni sabitlemede mini çubuk açılır. Hedefi başlığında yazılıdır;
+panelde başka bir satır seçmek bu hedefi değiştirmez.
+Mini çubuğu aç, panelde seçili sabit pencereye açıkça bağlar.
+OLED kaydırma genel ayardır: tüm sabit pencereler için başlangıçta açıktır.
+
+KISAYOLLAR — hepsi Ctrl+Alt ile
+F6     Referans görüntü al (varsayılan, değiştirilebilir).
+F7     Paneli aç.
+F8     Öndeki pencereyi sabitle / serbest bırak.
+F9     Tam panelde seçili sabit pencerenin tıklama geçişini değiştir.
+F10    Tümünü geri al ve paneli aç.
+F11    İmleç altındaki sabit pencereyi serbest bırak.
+Space  Ekrandan pencere seç.
+
+Tab / Shift+Tab ile kontroller arasında ilerleyin. Liste ok tuşları,
+Home/End ve Page Up/Down ile kullanılabilir. Anahtarlar Boşluk ile değişir.
+Küçültme paneli tepsiye gizler; Ctrl+Alt+F7 veya tepsi simgesine tek sol tıklama
+ile geri açılır. İkinci başlatma da mevcut paneli getirir.
+Kapat veya tepside Çık, bütün hedefleri geri yükleyerek uygulamayı kapatır.
+Geri alma başarısızsa kapanış iptal edilir ve uyarı gösterilir.
+Zorla kapatmada geri yükleme garantisi yoktur.
+
+OYUNDA KULLANIM
+Kenarlıksız pencere modunda deneyin; özel tam ekranda görünme garanti değildir.
+Harici pencereye tıklamak odağı değiştirebilir. Saydamlık başlık çubuğu ve
+yazılar dahil bütün pencereye uygulanır. Taşıma ve boyutlandırma için hedef
+pencerenin kendi başlığını ve kenarlarını kullanın.
+Yüksek yetkili veya özel katmanlı bazı pencereler değiştirilemez.
+Üstte yönetici izni istemez; işlem reddedilirse hata gösterir.
+Kısayol çakışması alt durum satırında görünür; ayrıntı için üzerine gelin.
+
+Görüntü ayarları yerel olarak saklanır. Ağ bağlantısı veya kurulum yoktur.
+OLED ayrıntıları: ERISIM-VE-OLED.txt
+Seçim ve mini çubuk ayrıntıları: PENCERE-SECIMI-VE-MINI.txt
+
+
+Anlık ekran görüntüsü ve bulmaca referansı: EKRAN-GORUNTUSU.txt
+

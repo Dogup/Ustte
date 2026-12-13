@@ -1,0 +1,12 @@
+*.exe
+*.dll
+*.pdb
+*.zip
+*.log
+*.tmp
+*.png
+*.ico
+*.pfx
+capture-v1.txt
+!assets/ustte.ico
+!assets/ustte.png
